@@ -1,0 +1,2459 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bitcoin Public Key Exposure Auditor</title>
+<style>
+  :root {
+    --bg: #f6f8fa;
+    --bg-card: #ffffff;
+    --bg-sub: #f0f3f7;
+    --bg-input: #ffffff;
+    --text: #1b2430;
+    --text-muted: #57606a;
+    --border: #d0d7de;
+    --accent: #f7931a;
+    --accent-hover: #df7f0d;
+    --accent-soft: rgba(247, 147, 26, 0.12);
+    --danger: #cf222e;
+    --danger-soft: rgba(207, 34, 46, 0.12);
+    --warn: #bf8700;
+    --warn-soft: rgba(191, 135, 0, 0.14);
+    --ok: #1a7f37;
+    --ok-soft: rgba(26, 127, 55, 0.12);
+    --info: #0969da;
+    --info-soft: rgba(9, 105, 218, 0.12);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --shadow: 0 1px 3px rgba(16, 24, 40, 0.08);
+  }
+  [data-theme="dark"] {
+    --bg: #0d1117;
+    --bg-card: #161b22;
+    --bg-sub: #1c222b;
+    --bg-input: #0d1117;
+    --text: #e6edf3;
+    --text-muted: #8b949e;
+    --border: #30363d;
+    --accent: #f7931a;
+    --accent-hover: #ffa73b;
+    --accent-soft: rgba(247, 147, 26, 0.15);
+    --danger: #f85149;
+    --danger-soft: rgba(248, 81, 73, 0.16);
+    --warn: #d29922;
+    --warn-soft: rgba(210, 153, 34, 0.16);
+    --ok: #3fb950;
+    --ok-soft: rgba(63, 185, 80, 0.15);
+    --info: #58a6ff;
+    --info-soft: rgba(88, 166, 255, 0.15);
+    --shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .container {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 20px 18px 48px;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .logo {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: var(--accent);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  h1 {
+    font-size: 1.3rem;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+  .subtitle {
+    font-size: 0.86rem;
+    color: var(--text-muted);
+    margin: 2px 0 0;
+  }
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .pill {
+    font-size: 0.76rem;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text-muted);
+  }
+  .pill-ok {
+    color: var(--ok);
+    border-color: var(--ok);
+    background: var(--ok-soft);
+  }
+  .privacy-banner {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 0.86rem;
+    margin-bottom: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+  }
+  .tab-btn {
+    background: var(--bg-card);
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .tab-btn:hover { color: var(--text); border-color: var(--accent); }
+  .tab-btn.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow);
+  }
+  .card h2 {
+    font-size: 1.05rem;
+    margin: 0 0 8px;
+  }
+  .card h3 {
+    font-size: 0.95rem;
+    margin: 14px 0 8px;
+  }
+  .muted { color: var(--text-muted); font-size: 0.85rem; }
+  label {
+    display: block;
+    font-size: 0.84rem;
+    font-weight: 600;
+    margin-bottom: 5px;
+  }
+  textarea, input[type="text"], input[type="number"], select {
+    width: 100%;
+    background: var(--bg-input);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 9px 11px;
+    font-family: var(--mono);
+    font-size: 0.85rem;
+  }
+  select { font-family: var(--sans); }
+  textarea:focus, input:focus, select:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px;
+  }
+  .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .btn {
+    background: var(--bg-sub);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px 14px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+  .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+  .alert {
+    padding: 11px 14px;
+    border-radius: 8px;
+    margin-bottom: 12px;
+    font-size: 0.87rem;
+    border: 1px solid var(--border);
+  }
+  .alert-danger {
+    background: var(--danger-soft);
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+  .alert-warn {
+    background: var(--warn-soft);
+    border-color: var(--warn);
+    color: var(--warn);
+  }
+  .alert-ok {
+    background: var(--ok-soft);
+    border-color: var(--ok);
+    color: var(--ok);
+  }
+  .alert-info {
+    background: var(--info-soft);
+    border-color: var(--info);
+    color: var(--info);
+  }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .stat-box {
+    background: var(--bg-sub);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .stat-val {
+    font-size: 1.25rem;
+    font-weight: 700;
+    font-family: var(--mono);
+  }
+  .stat-lbl {
+    font-size: 0.76rem;
+    color: var(--text-muted);
+  }
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: var(--bg-sub);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  tr:last-child td { border-bottom: none; }
+  code, .mono {
+    font-family: var(--mono);
+    word-break: break-all;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.73rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .b-danger { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger); }
+  .b-warn { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn); }
+  .b-ok { background: var(--ok-soft); color: var(--ok); border: 1px solid var(--ok); }
+  .b-info { background: var(--info-soft); color: var(--info); border: 1px solid var(--info); }
+  .b-muted { background: var(--bg-sub); color: var(--text-muted); border: 1px solid var(--border); }
+  .inline-check {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    margin: 0;
+  }
+  .inline-check input { width: auto; }
+  .hidden { display: none !important; }
+  footer {
+    margin-top: 24px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="brand">
+      <div class="logo">₿</div>
+      <div>
+        <h1>Bitcoin Public Key Exposure Auditor</h1>
+        <p class="subtitle">Zero-dependency local BIP-32/84/86 derivation, P2PK scripthash propagation &amp; ECDSA nonce forensics</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span class="pill pill-ok">100% Client-Side • Zero External CDNs</span>
+      <button type="button" class="btn btn-sm" id="theme-toggle" aria-label="Toggle Light or Dark theme">Switch to Light Mode</button>
+    </div>
+  </header>
+
+  <div class="privacy-banner">
+    <div>
+      <strong>Security Guardrail:</strong> Private keys (<code>xprv</code>/<code>yprv</code>/<code>zprv</code>/WIF/seed phrases/32-byte hex) are strictly rejected before any derivation or API call. All HD derivations run locally in your browser.
+    </div>
+    <div class="muted">
+      Offline / API failure rule: hash-locked addresses always show <code>UNVERIFIED_OFFLINE</code> (never "safe").
+    </div>
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" class="tab-btn active" data-tab="tab-addr">1. Address &amp; Raw PubKey Audit</button>
+    <button type="button" class="tab-btn" data-tab="tab-hd">2. HD Wallet (xpub / ypub / zpub)</button>
+    <button type="button" class="tab-btn" data-tab="tab-tx">3. Offline Tx Hex &amp; JSON Forensics</button>
+    <button type="button" class="tab-btn" data-tab="tab-guide">4. Exposure Matrix &amp; Hardening</button>
+  </nav>
+
+  <!-- TAB 1: ADDRESS & RAW PUBKEY AUDIT -->
+  <section id="tab-addr" class="tab-panel active">
+    <div class="card">
+      <h2>Address &amp; Raw Public Key Audit</h2>
+      <p class="muted">
+        Enter one or more Bitcoin addresses (<code>1...</code>, <code>3...</code>, <code>bc1q...</code>, <code>bc1p...</code>, <code>tb1...</code>) or raw 33-byte (<code>02/03...</code>) / 65-byte (<code>04...</code>) hex public keys (one per line).
+        Raw public keys derive and audit all 7 script formats—including legacy P2PK via Esplora <code>/scripthash/</code>—with cross-format exposure propagation.
+      </p>
+
+      <label for="addr-input">Addresses or Raw Hex Public Keys</label>
+      <textarea id="addr-input" rows="4" placeholder="1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa&#10;bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4&#10;0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"></textarea>
+
+      <div class="grid-3" style="margin-top:12px;">
+        <div>
+          <label for="api-preset">Esplora API Endpoint</label>
+          <select id="api-preset">
+            <option value="https://mempool.space/api">mempool.space (Mainnet)</option>
+            <option value="https://blockstream.info/api">blockstream.info (Mainnet)</option>
+            <option value="https://mempool.space/testnet/api">mempool.space (Testnet)</option>
+            <option value="https://blockstream.info/testnet/api">blockstream.info (Testnet)</option>
+            <option value="custom">Custom Self-Hosted Esplora / Mempool</option>
+          </select>
+        </div>
+        <div id="custom-api-wrap" class="hidden">
+          <label for="custom-api-url">Custom API Base URL</label>
+          <input type="text" id="custom-api-url" placeholder="https://your-mempool.local/api">
+        </div>
+        <div style="display:flex;flex-direction:column;justify-content:flex-end;gap:8px;">
+          <label class="inline-check">
+            <input type="checkbox" id="addr-offline">
+            Offline Mode (no network calls)
+          </label>
+          <label class="inline-check">
+            <input type="checkbox" id="addr-check-txs" checked>
+            Inspect txs for ECDSA r-reuse
+          </label>
+        </div>
+      </div>
+
+      <div class="row-actions">
+        <button type="button" class="btn btn-primary" id="btn-audit-addr">Run Exposure Audit</button>
+        <button type="button" class="btn btn-sm" id="btn-demo-addr">Load Demo (G + Genesis)</button>
+        <button type="button" class="btn btn-sm" id="btn-export-addr-json" disabled>Export JSON</button>
+        <button type="button" class="btn btn-sm" id="btn-export-addr-csv" disabled>Export CSV</button>
+      </div>
+    </div>
+
+    <div id="addr-alert"></div>
+    <div id="addr-results"></div>
+  </section>
+
+  <!-- TAB 2: HD WALLET AUDIT -->
+  <section id="tab-hd" class="tab-panel">
+    <div class="card">
+      <h2>HD Wallet Public Key Derivation &amp; Audit</h2>
+      <p class="muted">
+        Derives child addresses strictly locally in your browser from <code>xpub</code>, <code>ypub</code>, <code>zpub</code>, <code>tpub</code>, <code>upub</code>, or <code>vpub</code>.
+        Defaults to both <strong>Receive (<code>0/i</code>)</strong> and <strong>Change (<code>1/i</code>)</strong> chains, 20 addresses per chain.
+      </p>
+      <div class="alert alert-info" style="margin-bottom:12px;">
+        <strong>Ledger / Sparrow Note:</strong> Many wallets export standard <code>xpub</code> headers even for Native SegWit (<code>bc1q...</code>, BIP-84) or Taproot (<code>bc1p...</code>, BIP-86) accounts. Use the <strong>Script Type</strong> selector below to override <code>Auto</code> when auditing an <code>xpub</code> from a SegWit or Taproot account.
+      </div>
+
+      <label for="hd-xpub">Extended Public Key (xpub / ypub / zpub / tpub / upub / vpub)</label>
+      <input type="text" id="hd-xpub" placeholder="zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs">
+
+      <div class="grid-3" style="margin-top:12px;">
+        <div>
+          <label for="hd-script-type">Script Type</label>
+          <select id="hd-script-type">
+            <option value="auto">Auto (from key header: xpub→1..., ypub→3..., zpub→bc1q...)</option>
+            <option value="p2wpkh">Native SegWit P2WPKH (bc1q... / Ledger &amp; Sparrow xpub)</option>
+            <option value="p2tr">Taproot BIP-86 P2TR (bc1p...)</option>
+            <option value="p2sh-p2wpkh">Nested SegWit P2SH-P2WPKH (3...)</option>
+            <option value="p2pkh">Legacy P2PKH (1...)</option>
+          </select>
+        </div>
+        <div>
+          <label for="hd-chains">Derivation Chains</label>
+          <select id="hd-chains">
+            <option value="both" selected>Both Receive (0/i) &amp; Change (1/i)</option>
+            <option value="receive">Receive only (0/i)</option>
+            <option value="change">Change only (1/i)</option>
+          </select>
+        </div>
+        <div>
+          <label for="hd-count">Addresses Per Chain</label>
+          <input type="number" id="hd-count" value="20" min="1" max="200">
+        </div>
+      </div>
+
+      <div class="row-actions">
+        <button type="button" class="btn btn-primary" id="btn-hd-derive-offline">Derive Offline</button>
+        <button type="button" class="btn" id="btn-hd-audit-live">Derive &amp; Audit Live</button>
+        <button type="button" class="btn btn-sm hidden" id="btn-hd-cancel">Cancel Live Scan</button>
+        <button type="button" class="btn btn-sm" id="btn-demo-bip84">Demo BIP-84 (zpub)</button>
+        <button type="button" class="btn btn-sm" id="btn-demo-bip86">Demo BIP-86 (bc1p)</button>
+        <button type="button" class="btn btn-sm" id="btn-export-hd-json" disabled>Export JSON</button>
+        <button type="button" class="btn btn-sm" id="btn-export-hd-csv" disabled>Export CSV</button>
+      </div>
+    </div>
+
+    <div id="hd-alert"></div>
+    <div id="hd-progress" class="muted" style="margin-bottom:10px;"></div>
+    <div id="hd-results"></div>
+  </section>
+
+  <!-- TAB 3: OFFLINE RAW TX & JSON FORENSICS -->
+  <section id="tab-tx" class="tab-panel">
+    <div class="card">
+      <h2>Offline Raw Transaction Hex &amp; Esplora JSON Forensics</h2>
+      <p class="muted">
+        Runs 100% offline. Paste raw transaction hex (one per line, legacy or SegWit) or Esplora <code>/tx</code> / <code>/address/.../txs</code> JSON.
+        Extracts exposed public keys from <code>scriptSig</code>, P2SH <code>redeemScript</code>, <code>witness</code>, P2WSH <code>witnessScript</code>, Taproot control blocks, and <code>scriptPubKey</code> (P2PK / Bare Multisig / P2TR), and scans all DER ECDSA signatures for catastrophic <code>r</code>-value nonce reuse.
+      </p>
+
+      <label for="tx-input">Raw Transaction Hex or Esplora JSON</label>
+      <textarea id="tx-input" rows="7" placeholder="Paste raw tx hex (e.g. 0100000001...) or Esplora JSON array/object"></textarea>
+
+      <div class="row-actions">
+        <button type="button" class="btn btn-primary" id="btn-tx-analyze">Analyze Offline</button>
+        <label class="btn btn-sm" style="margin:0;">
+          Upload .json / .txt
+          <input type="file" id="tx-file" accept=".json,.txt,.hex" class="hidden">
+        </label>
+        <button type="button" class="btn btn-sm" id="btn-demo-r-reuse">Load ECDSA r-Reuse Demo</button>
+        <button type="button" class="btn btn-sm" id="btn-export-tx-json" disabled>Export Forensics JSON</button>
+      </div>
+    </div>
+
+    <div id="tx-alert"></div>
+    <div id="tx-results"></div>
+  </section>
+
+  <!-- TAB 4: EXPOSURE THREAT MATRIX & HARDENING GUIDE -->
+  <section id="tab-guide" class="tab-panel">
+    <div class="card">
+      <h2>Bitcoin Public Key Exposure Threat Matrix</h2>
+      <p class="muted">
+        Why does public key exposure matter? Hash-locked addresses protect the elliptic curve public key behind SHA-256 + RIPEMD-160 until the first spend. Once exposed on-chain, the raw public key is permanently recorded on the blockchain (eliminating the hash barrier against future ECDLP advances or ECDSA nonce-reuse key recovery).
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Script Type</th>
+              <th>Address Format</th>
+              <th>When Is PubKey Exposed?</th>
+              <th>Risk Profile</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>P2PK</strong></td>
+              <td>No address (raw script <code>&lt;pubkey&gt; OP_CHECKSIG</code>)</td>
+              <td>Immediately upon funding (in <code>scriptPubKey</code>)</td>
+              <td><span class="badge b-danger">HIGH</span> Pubkey permanently visible even with zero spends.</td>
+            </tr>
+            <tr>
+              <td><strong>P2PKH</strong></td>
+              <td><code>1...</code> (Legacy)</td>
+              <td>Upon first spend (in <code>scriptSig</code>)</td>
+              <td><span class="badge b-ok">SAFE IF UNSPENT</span> Reusing after spend exposes key while holding funds.</td>
+            </tr>
+            <tr>
+              <td><strong>P2SH / P2SH-P2WPKH</strong></td>
+              <td><code>3...</code> (Nested SegWit / Multisig)</td>
+              <td>Upon first spend (in <code>scriptSig</code> / <code>witness</code>)</td>
+              <td><span class="badge b-ok">SAFE IF UNSPENT</span> All multisig cosigner pubkeys are revealed on spend.</td>
+            </tr>
+            <tr>
+              <td><strong>P2WPKH</strong></td>
+              <td><code>bc1q...</code> (20-byte program)</td>
+              <td>Upon first spend (in <code>witness</code>)</td>
+              <td><span class="badge b-ok">SAFE IF UNSPENT</span> Avoid receiving again after any spend.</td>
+            </tr>
+            <tr>
+              <td><strong>P2WSH</strong></td>
+              <td><code>bc1q...</code> (32-byte program)</td>
+              <td>Upon first spend (in <code>witnessScript</code>)</td>
+              <td><span class="badge b-ok">SAFE IF UNSPENT</span> All script pubkeys revealed when spent.</td>
+            </tr>
+            <tr>
+              <td><strong>P2TR (Taproot)</strong></td>
+              <td><code>bc1p...</code> (Bech32m)</td>
+              <td>Immediately upon funding (tweaked x-only <code>Q</code> in <code>scriptPubKey</code>)</td>
+              <td><span class="badge b-warn">EXPOSED BY DESIGN</span> Key-path uses Schnorr; no hash barrier on <code>Q</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>Bare Multisig</strong></td>
+              <td><code>OP_M &lt;pk...&gt; OP_N OP_CHECKMULTISIG</code></td>
+              <td>Immediately upon funding (in <code>scriptPubKey</code>)</td>
+              <td><span class="badge b-danger">HIGH</span> All cosigner pubkeys are public before spending.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Hardening Checklist</h2>
+      <ul>
+        <li><strong>Never reuse spent addresses:</strong> Once an input spends from a <code>1...</code>, <code>3...</code>, or <code>bc1q...</code> UTXO, its public key is permanently on-chain. Sweep remaining/future funds to a fresh unused address.</li>
+        <li><strong>Avoid cross-format key reuse:</strong> Never derive P2PK, P2PKH, P2WPKH, and P2TR from the exact same private key unless intended—exposing the key on any sibling format (such as P2TR funding or P2PKH spending) compromises the hash protection of all other siblings.</li>
+        <li><strong>Check both Receive (<code>0/i</code>) and Change (<code>1/i</code>) chains:</strong> Wallets frequently send change back to <code>1/i</code>; auditing only <code>0/i</code> misses reused change addresses.</li>
+        <li><strong>Prevent ECDSA nonce reuse:</strong> Always sign with deterministic RFC 6979 (or hardware wallets with verified entropy). Reusing the same ECDSA <code>r</code> across two signatures reveals the private key immediately using elementary modular arithmetic.</li>
+        <li><strong>Self-host your API for privacy:</strong> Point the auditor (or Python CLI <code>--api-url</code>) at your own Mempool/Electrs instance so third-party explorers do not correlate your queried addresses.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    <span>Bitcoin Public Key Exposure Auditor — Pure JS + BigInt secp256k1</span>
+    <span>Never paste private keys, WIFs, or seed phrases into any audit tool.</span>
+  </footer>
+</div>
+
+<script id="btc-crypto-engine">
+(function (root) {
+  "use strict";
+
+  const SECP256K1_P = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2Fn;
+  const SECP256K1_N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141n;
+  const SECP256K1_GX = 0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798n;
+  const SECP256K1_GY = 0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8n;
+  const SECP256K1_G = { x: SECP256K1_GX, y: SECP256K1_GY };
+
+  const BECH32_CONST = 1;
+  const BECH32M_CONST = 0x2bc830a3;
+  const BECH32_CHARSET = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+  const B58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+  const OFFLINE_HASH_LOCKED_LABEL = "Public Key Exposed: UNKNOWN (offline \u2014 spend history not checked)";
+  const OFFLINE_P2TR_LABEL = "Public Key Exposed: BY DESIGN ON FUNDING (offline \u2014 funding & spend history not checked)";
+
+  const EXT_PUB_VERSIONS = {
+    "0488b21e": { prefix: "xpub", network: "mainnet", defaultScript: "p2pkh" },
+    "049d7cb2": { prefix: "ypub", network: "mainnet", defaultScript: "p2sh-p2wpkh" },
+    "04b24746": { prefix: "zpub", network: "mainnet", defaultScript: "p2wpkh" },
+    "043587cf": { prefix: "tpub", network: "testnet", defaultScript: "p2pkh" },
+    "044a5262": { prefix: "upub", network: "testnet", defaultScript: "p2sh-p2wpkh" },
+    "045f1cf6": { prefix: "vpub", network: "testnet", defaultScript: "p2wpkh" }
+  };
+
+  const EXT_PRIV_VERSIONS = {
+    "0488ade4": "xprv",
+    "049d7878": "yprv",
+    "04b2430c": "zprv",
+    "04358394": "tprv",
+    "044a4e28": "uprv",
+    "045f18bc": "vprv",
+    "0295b005": "Yprv",
+    "02aa7a99": "Zprv",
+    "024285b5": "Uprv",
+    "02575048": "Vprv"
+  };
+
+  const EXT_PRIV_PREFIXES = ["xprv", "yprv", "zprv", "Yprv", "Zprv", "tprv", "uprv", "vprv", "Uprv", "Vprv"];
+
+  class PrivateKeyRejectedError extends Error {
+    constructor(msg) {
+      super(msg);
+      this.name = "PrivateKeyRejectedError";
+    }
+  }
+
+  // ---- Byte / Hex / BigInt Helpers ----
+  function utf8ToBytes(str) {
+    return new TextEncoder().encode(str);
+  }
+
+  function bytesToHex(bytes) {
+    let out = "";
+    for (let i = 0; i < bytes.length; i++) {
+      out += bytes[i].toString(16).padStart(2, "0");
+    }
+    return out;
+  }
+
+  function hexToBytes(hex) {
+    const clean = hex.trim().toLowerCase().replace(/^0x/, "");
+    if (clean.length % 2 !== 0 || !/^[0-9a-f]*$/.test(clean)) {
+      throw new Error("Invalid hexadecimal string");
+    }
+    const out = new Uint8Array(clean.length / 2);
+    for (let i = 0; i < out.length; i++) {
+      out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+    }
+    return out;
+  }
+
+  function concatBytes(...arrays) {
+    const total = arrays.reduce((acc, a) => acc + a.length, 0);
+    const out = new Uint8Array(total);
+    let offset = 0;
+    for (const a of arrays) {
+      out.set(a, offset);
+      offset += a.length;
+    }
+    return out;
+  }
+
+  function bytesToBigInt(bytes) {
+    let v = 0n;
+    for (let i = 0; i < bytes.length; i++) {
+      v = (v << 8n) | BigInt(bytes[i]);
+    }
+    return v;
+  }
+
+  function bigIntToBytes(v, len) {
+    const out = new Uint8Array(len);
+    let cur = v;
+    for (let i = len - 1; i >= 0; i--) {
+      out[i] = Number(cur & 0xffn);
+      cur >>= 8n;
+    }
+    return out;
+  }
+
+  function mod(a, m) {
+    const r = a % m;
+    return r >= 0n ? r : r + m;
+  }
+
+  function modPow(base, exp, m) {
+    let res = 1n;
+    let b = mod(base, m);
+    let e = exp;
+    while (e > 0n) {
+      if (e & 1n) res = (res * b) % m;
+      b = (b * b) % m;
+      e >>= 1n;
+    }
+    return res;
+  }
+
+  function modInv(a, m) {
+    let t = 0n, newT = 1n;
+    let r = m, newR = mod(a, m);
+    while (newR !== 0n) {
+      const q = r / newR;
+      [t, newT] = [newT, t - q * newT];
+      [r, newR] = [newR, r - q * newR];
+    }
+    if (r > 1n) throw new Error("Value not invertible modulo field/order");
+    return t < 0n ? t + m : t;
+  }
+
+  // ---- Pure-JS SHA-256 ----
+  const SHA256_K = new Uint32Array([
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+  ]);
+
+  function rotr32(x, n) {
+    return (x >>> n) | (x << (32 - n));
+  }
+
+  function sha256(data) {
+    const bytes = typeof data === "string" ? utf8ToBytes(data) : data;
+    const bitLen = bytes.length * 8;
+    const padLen = ((56 - ((bytes.length + 1) % 64)) + 64) % 64;
+    const msg = new Uint8Array(bytes.length + 1 + padLen + 8);
+    msg.set(bytes);
+    msg[bytes.length] = 0x80;
+    const dv = new DataView(msg.buffer);
+    dv.setUint32(msg.length - 8, Math.floor(bitLen / 0x100000000), false);
+    dv.setUint32(msg.length - 4, bitLen >>> 0, false);
+
+    let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+    let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+    const w = new Uint32Array(64);
+
+    for (let off = 0; off < msg.length; off += 64) {
+      for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4, false);
+      for (let i = 16; i < 64; i++) {
+        const s0 = rotr32(w[i - 15], 7) ^ rotr32(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+        const s1 = rotr32(w[i - 2], 17) ^ rotr32(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+      }
+      let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+      for (let i = 0; i < 64; i++) {
+        const S1 = rotr32(e, 6) ^ rotr32(e, 11) ^ rotr32(e, 25);
+        const ch = (e & f) ^ (~e & g);
+        const temp1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+        const S0 = rotr32(a, 2) ^ rotr32(a, 13) ^ rotr32(a, 22);
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const temp2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + temp1) >>> 0;
+        d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+      }
+      h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+      h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+    }
+    const out = new Uint8Array(32);
+    const outDv = new DataView(out.buffer);
+    [h0, h1, h2, h3, h4, h5, h6, h7].forEach((val, i) => outDv.setUint32(i * 4, val, false));
+    return out;
+  }
+
+  // ---- Pure-JS SHA-512 & HMAC-SHA512 (BigInt 64-bit) ----
+  const MASK64 = 0xFFFFFFFFFFFFFFFFn;
+  const SHA512_K = [
+    0x428a2f98d728ae22n, 0x7137449123ef65cdn, 0xb5c0fbcfec4d3b2fn, 0xe9b5dba58189dbbcn,
+    0x3956c25bf348b538n, 0x59f111f1b605d019n, 0x923f82a4af194f9bn, 0xab1c5ed5da6d8118n,
+    0xd807aa98a3030242n, 0x12835b0145706fben, 0x243185be4ee4b28cn, 0x550c7dc3d5ffb4e2n,
+    0x72be5d74f27b896fn, 0x80deb1fe3b1696b1n, 0x9bdc06a725c71235n, 0xc19bf174cf692694n,
+    0xe49b69c19ef14ad2n, 0xefbe4786384f25e3n, 0x0fc19dc68b8cd5b5n, 0x240ca1cc77ac9c65n,
+    0x2de92c6f592b0275n, 0x4a7484aa6ea6e483n, 0x5cb0a9dcbd41fbd4n, 0x76f988da831153b5n,
+    0x983e5152ee66dfabn, 0xa831c66d2db43210n, 0xb00327c898fb213fn, 0xbf597fc7beef0ee4n,
+    0xc6e00bf33da88fc2n, 0xd5a79147930aa725n, 0x06ca6351e003826fn, 0x142929670a0e6e70n,
+    0x27b70a8546d22ffcn, 0x2e1b21385c26c926n, 0x4d2c6dfc5ac42aedn, 0x53380d139d95b3dfn,
+    0x650a73548baf63den, 0x766a0abb3c77b2a8n, 0x81c2c92e47edaee6n, 0x92722c851482353bn,
+    0xa2bfe8a14cf10364n, 0xa81a664bbc423001n, 0xc24b8b70d0f89791n, 0xc76c51a30654be30n,
+    0xd192e819d6ef5218n, 0xd69906245565a910n, 0xf40e35855771202an, 0x106aa07032bbd1b8n,
+    0x19a4c116b8d2d0c8n, 0x1e376c085141ab53n, 0x2748774cdf8eeb99n, 0x34b0bcb5e19b48a8n,
+    0x391c0cb3c5c95a63n, 0x4ed8aa4ae3418acbn, 0x5b9cca4f7763e373n, 0x682e6ff3d6b2b8a3n,
+    0x748f82ee5defb2fcn, 0x78a5636f43172f60n, 0x84c87814a1f0ab72n, 0x8cc702081a6439ecn,
+    0x90befffa23631e28n, 0xa4506cebde82bde9n, 0xbef9a3f7b2c67915n, 0xc67178f2e372532bn,
+    0xca273eceea26619cn, 0xd186b8c721c0c207n, 0xeada7dd6cde0eb1en, 0xf57d4f7fee6ed178n,
+    0x06f067aa72176fban, 0x0a637dc5a2c898a6n, 0x113f9804bef90daen, 0x1b710b35131c471bn,
+    0x28db77f523047d84n, 0x32caab7b40c72493n, 0x3c9ebe0a15c9bebcn, 0x431d67c49c100d4cn,
+    0x4cc5d4becb3e42b6n, 0x597f299cfc657e2an, 0x5fcb6fab3ad6faecn, 0x6c44198c4a475817n
+  ];
+
+  function rotr64(x, n) {
+    return ((x >> BigInt(n)) | (x << BigInt(64 - n))) & MASK64;
+  }
+
+  function sha512(data) {
+    const bytes = typeof data === "string" ? utf8ToBytes(data) : data;
+    const bitLen = BigInt(bytes.length) * 8n;
+    const padLen = ((112 - ((bytes.length + 1) % 128)) + 128) % 128;
+    const msg = new Uint8Array(bytes.length + 1 + padLen + 16);
+    msg.set(bytes);
+    msg[bytes.length] = 0x80;
+    const bitBytes = bigIntToBytes(bitLen, 16);
+    msg.set(bitBytes, msg.length - 16);
+
+    let h0 = 0x6a09e667f3bcc908n, h1 = 0xbb67ae8584caa73bn, h2 = 0x3c6ef372fe94f82bn, h3 = 0xa54ff53a5f1d36f1n;
+    let h4 = 0x510e527fade682d1n, h5 = 0x9b05688c2b3e6c1fn, h6 = 0x1f83d9abfb41bd6bn, h7 = 0x5be0cd19137e2179n;
+    const w = new Array(80);
+
+    for (let off = 0; off < msg.length; off += 128) {
+      for (let i = 0; i < 16; i++) {
+        w[i] = bytesToBigInt(msg.subarray(off + i * 8, off + i * 8 + 8));
+      }
+      for (let i = 16; i < 80; i++) {
+        const s0 = rotr64(w[i - 15], 1) ^ rotr64(w[i - 15], 8) ^ (w[i - 15] >> 7n);
+        const s1 = rotr64(w[i - 2], 19) ^ rotr64(w[i - 2], 61) ^ (w[i - 2] >> 6n);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) & MASK64;
+      }
+      let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+      for (let i = 0; i < 80; i++) {
+        const S1 = rotr64(e, 14) ^ rotr64(e, 18) ^ rotr64(e, 41);
+        const ch = (e & f) ^ ((~e & MASK64) & g);
+        const temp1 = (h + S1 + ch + SHA512_K[i] + w[i]) & MASK64;
+        const S0 = rotr64(a, 28) ^ rotr64(a, 34) ^ rotr64(a, 39);
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const temp2 = (S0 + maj) & MASK64;
+        h = g; g = f; f = e; e = (d + temp1) & MASK64;
+        d = c; c = b; b = a; a = (temp1 + temp2) & MASK64;
+      }
+      h0 = (h0 + a) & MASK64; h1 = (h1 + b) & MASK64; h2 = (h2 + c) & MASK64; h3 = (h3 + d) & MASK64;
+      h4 = (h4 + e) & MASK64; h5 = (h5 + f) & MASK64; h6 = (h6 + g) & MASK64; h7 = (h7 + h) & MASK64;
+    }
+    return concatBytes(...[h0, h1, h2, h3, h4, h5, h6, h7].map((v) => bigIntToBytes(v, 8)));
+  }
+
+  function hmacSha512(key, data) {
+    let k = typeof key === "string" ? utf8ToBytes(key) : key;
+    const msg = typeof data === "string" ? utf8ToBytes(data) : data;
+    if (k.length > 128) k = sha512(k);
+    const ipad = new Uint8Array(128).fill(0x36);
+    const opad = new Uint8Array(128).fill(0x5c);
+    for (let i = 0; i < k.length; i++) {
+      ipad[i] ^= k[i];
+      opad[i] ^= k[i];
+    }
+    return sha512(concatBytes(opad, sha512(concatBytes(ipad, msg))));
+  }
+
+  // ---- Pure-JS RIPEMD-160 ----
+  const R160_ZL = [
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+    7, 4, 13, 1, 10, 6, 15, 3, 12, 0, 9, 5, 2, 14, 11, 8,
+    3, 10, 14, 4, 9, 15, 8, 1, 2, 7, 0, 6, 13, 11, 5, 12,
+    1, 9, 11, 10, 0, 8, 12, 4, 13, 3, 7, 15, 14, 5, 6, 2,
+    4, 0, 5, 9, 7, 12, 2, 10, 14, 1, 3, 8, 11, 6, 15, 13
+  ];
+  const R160_ZR = [
+    5, 14, 7, 0, 9, 2, 11, 4, 13, 6, 15, 8, 1, 10, 3, 12,
+    6, 11, 3, 7, 0, 13, 5, 10, 14, 15, 8, 12, 4, 9, 1, 2,
+    15, 5, 1, 3, 7, 14, 6, 9, 11, 8, 12, 2, 10, 0, 4, 13,
+    8, 6, 4, 1, 3, 11, 15, 0, 5, 12, 2, 13, 9, 7, 10, 14,
+    12, 15, 10, 4, 1, 5, 8, 7, 6, 2, 13, 14, 0, 3, 9, 11
+  ];
+  const R160_SL = [
+    11, 14, 15, 12, 5, 8, 7, 9, 11, 13, 14, 15, 6, 7, 9, 8,
+    7, 6, 8, 13, 11, 9, 7, 15, 7, 12, 15, 9, 11, 7, 13, 12,
+    11, 13, 6, 7, 14, 9, 13, 15, 14, 8, 13, 6, 5, 12, 7, 5,
+    11, 12, 14, 15, 14, 15, 9, 8, 9, 14, 5, 6, 8, 6, 5, 12,
+    9, 15, 5, 11, 6, 8, 13, 12, 5, 12, 13, 14, 11, 8, 5, 6
+  ];
+  const R160_SR = [
+    8, 9, 9, 11, 13, 15, 15, 5, 7, 7, 8, 11, 14, 14, 12, 6,
+    9, 13, 15, 7, 12, 8, 9, 11, 7, 7, 12, 7, 6, 15, 13, 11,
+    9, 7, 15, 11, 8, 6, 6, 14, 12, 13, 5, 14, 13, 13, 7, 5,
+    15, 5, 8, 11, 14, 14, 6, 14, 6, 9, 12, 9, 12, 5, 15, 8,
+    8, 5, 12, 9, 12, 5, 14, 6, 8, 13, 6, 5, 15, 13, 11, 11
+  ];
+  const R160_KL = [0x00000000, 0x5a827999, 0x6ed9eba1, 0x8f1bbcdc, 0xa953fd4e];
+  const R160_KR = [0x50a28be6, 0x5c4dd124, 0x6d703ef3, 0x7a6d76e9, 0x00000000];
+
+  function rotl32(x, n) {
+    return ((x << n) | (x >>> (32 - n))) >>> 0;
+  }
+
+  function r160f(j, x, y, z) {
+    if (j < 16) return (x ^ y ^ z) >>> 0;
+    if (j < 32) return ((x & y) | ((~x) & z)) >>> 0;
+    if (j < 48) return ((x | (~y)) ^ z) >>> 0;
+    if (j < 64) return ((x & z) | (y & (~z))) >>> 0;
+    return (x ^ (y | (~z))) >>> 0;
+  }
+
+  function ripemd160(data) {
+    const bytes = typeof data === "string" ? utf8ToBytes(data) : data;
+    const bitLen = bytes.length * 8;
+    const padLen = ((56 - ((bytes.length + 1) % 64)) + 64) % 64;
+    const msg = new Uint8Array(bytes.length + 1 + padLen + 8);
+    msg.set(bytes);
+    msg[bytes.length] = 0x80;
+    const dv = new DataView(msg.buffer);
+    dv.setUint32(msg.length - 8, bitLen >>> 0, true);
+    dv.setUint32(msg.length - 4, Math.floor(bitLen / 0x100000000), true);
+
+    let h0 = 0x67452301, h1 = 0xefcdab89, h2 = 0x98badcfe, h3 = 0x10325476, h4 = 0xc3d2e1f0;
+    const x = new Uint32Array(16);
+
+    for (let off = 0; off < msg.length; off += 64) {
+      for (let i = 0; i < 16; i++) x[i] = dv.getUint32(off + i * 4, true);
+      let al = h0, bl = h1, cl = h2, dl = h3, el = h4;
+      let ar = h0, br = h1, cr = h2, dr = h3, er = h4;
+
+      for (let j = 0; j < 80; j++) {
+        const rnd = (j / 16) | 0;
+        let t = (al + r160f(j, bl, cl, dl) + x[R160_ZL[j]] + R160_KL[rnd]) >>> 0;
+        t = (rotl32(t, R160_SL[j]) + el) >>> 0;
+        al = el; el = dl; dl = rotl32(cl, 10); cl = bl; bl = t;
+
+        t = (ar + r160f(79 - j, br, cr, dr) + x[R160_ZR[j]] + R160_KR[rnd]) >>> 0;
+        t = (rotl32(t, R160_SR[j]) + er) >>> 0;
+        ar = er; er = dr; dr = rotl32(cr, 10); cr = br; br = t;
+      }
+      const t = (h1 + cl + dr) >>> 0;
+      h1 = (h2 + dl + er) >>> 0;
+      h2 = (h3 + el + ar) >>> 0;
+      h3 = (h4 + al + br) >>> 0;
+      h4 = (h0 + bl + cr) >>> 0;
+      h0 = t;
+    }
+    const out = new Uint8Array(20);
+    const outDv = new DataView(out.buffer);
+    [h0, h1, h2, h3, h4].forEach((val, i) => outDv.setUint32(i * 4, val, true));
+    return out;
+  }
+
+  function hash256(data) {
+    return sha256(sha256(data));
+  }
+
+  function hash160(data) {
+    return ripemd160(sha256(data));
+  }
+
+  function taggedHash(tag, msg) {
+    const t = sha256(utf8ToBytes(tag));
+    return sha256(concatBytes(t, t, msg));
+  }
+
+  function scripthashEsplora(scriptPubKey) {
+    return bytesToHex(sha256(scriptPubKey).slice().reverse());
+  }
+
+  // ---- Base58Check ----
+  function b58encode(bytes) {
+    let n = bytesToBigInt(bytes);
+    const chars = [];
+    while (n > 0n) {
+      const rem = Number(n % 58n);
+      n /= 58n;
+      chars.push(B58_ALPHABET[rem]);
+    }
+    let zeros = 0;
+    while (zeros < bytes.length && bytes[zeros] === 0) zeros++;
+    return "1".repeat(zeros) + chars.reverse().join("");
+  }
+
+  function b58decode(str) {
+    if (!str) throw new Error("Empty Base58 string");
+    let n = 0n;
+    for (let i = 0; i < str.length; i++) {
+      const idx = B58_ALPHABET.indexOf(str[i]);
+      if (idx < 0) throw new Error(`Invalid Base58 character: ${str[i]}`);
+      n = n * 58n + BigInt(idx);
+    }
+    const hex = n === 0n ? "" : n.toString(16).padStart(Math.ceil(n.toString(16).length / 2) * 2, "0");
+    const raw = hex ? hexToBytes(hex) : new Uint8Array(0);
+    let zeros = 0;
+    while (zeros < str.length && str[zeros] === "1") zeros++;
+    const out = new Uint8Array(zeros + raw.length);
+    out.set(raw, zeros);
+    return out;
+  }
+
+  function b58checkEncode(payload) {
+    const chk = hash256(payload).subarray(0, 4);
+    return b58encode(concatBytes(payload, chk));
+  }
+
+  function b58checkDecode(str) {
+    const raw = b58decode(str);
+    if (raw.length < 5) throw new Error("Base58Check payload too short");
+    const payload = raw.subarray(0, raw.length - 4);
+    const chk = raw.subarray(raw.length - 4);
+    const expected = hash256(payload).subarray(0, 4);
+    for (let i = 0; i < 4; i++) {
+      if (chk[i] !== expected[i]) throw new Error("Invalid Base58Check checksum");
+    }
+    return payload;
+  }
+
+  // ---- Bech32 & Bech32m ----
+  function bech32Polymod(values) {
+    const GEN = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+    let chk = 1;
+    for (const v of values) {
+      const top = chk >>> 25;
+      chk = ((chk & 0x1ffffff) << 5) ^ v;
+      for (let i = 0; i < 5; i++) {
+        if ((top >>> i) & 1) chk ^= GEN[i];
+      }
+    }
+    return chk >>> 0;
+  }
+
+  function bech32HrpExpand(hrp) {
+    const ret = [];
+    for (let i = 0; i < hrp.length; i++) ret.push(hrp.charCodeAt(i) >>> 5);
+    ret.push(0);
+    for (let i = 0; i < hrp.length; i++) ret.push(hrp.charCodeAt(i) & 31);
+    return ret;
+  }
+
+  function bech32VerifyChecksum(hrp, data) {
+    const c = bech32Polymod(bech32HrpExpand(hrp).concat(data));
+    if (c === BECH32_CONST) return BECH32_CONST;
+    if (c === BECH32M_CONST) return BECH32M_CONST;
+    return null;
+  }
+
+  function bech32CreateChecksum(hrp, data, specConst) {
+    const values = bech32HrpExpand(hrp).concat(data).concat([0, 0, 0, 0, 0, 0]);
+    const modVal = (bech32Polymod(values) ^ specConst) >>> 0;
+    const ret = [];
+    for (let i = 0; i < 6; i++) ret.push((modVal >>> (5 * (5 - i))) & 31);
+    return ret;
+  }
+
+  function convertBits(data, fromBits, toBits, pad) {
+    let acc = 0, bits = 0;
+    const ret = [];
+    const maxv = (1 << toBits) - 1;
+    const maxAcc = (1 << (fromBits + toBits - 1)) - 1;
+    for (const value of data) {
+      if (value < 0 || (value >> fromBits) !== 0) throw new Error("Invalid value in convertBits");
+      acc = ((acc << fromBits) | value) & maxAcc;
+      bits += fromBits;
+      while (bits >= toBits) {
+        bits -= toBits;
+        ret.push((acc >>> bits) & maxv);
+      }
+    }
+    if (pad) {
+      if (bits > 0) ret.push((acc << (toBits - bits)) & maxv);
+    } else if (bits >= fromBits || ((acc << (toBits - bits)) & maxv) !== 0) {
+      throw new Error("Invalid padding in Bech32 bit conversion");
+    }
+    return ret;
+  }
+
+  function bech32Encode(hrp, data, specConst) {
+    const combined = data.concat(bech32CreateChecksum(hrp, data, specConst));
+    return hrp + "1" + combined.map((d) => BECH32_CHARSET[d]).join("");
+  }
+
+  function bech32Decode(str) {
+    for (let i = 0; i < str.length; i++) {
+      const code = str.charCodeAt(i);
+      if (code < 33 || code > 126) throw new Error("Invalid ASCII character in Bech32");
+    }
+    if (str.toLowerCase() !== str && str.toUpperCase() !== str) {
+      throw new Error("Mixed case in Bech32 string");
+    }
+    const lower = str.toLowerCase();
+    const pos = lower.lastIndexOf("1");
+    if (pos < 1 || pos + 7 > lower.length || lower.length > 90) {
+      throw new Error("Invalid Bech32 separator position or length");
+    }
+    const hrp = lower.slice(0, pos);
+    const data = [];
+    for (let i = pos + 1; i < lower.length; i++) {
+      const idx = BECH32_CHARSET.indexOf(lower[i]);
+      if (idx < 0) throw new Error(`Invalid Bech32 character: ${lower[i]}`);
+      data.push(idx);
+    }
+    const specConst = bech32VerifyChecksum(hrp, data);
+    if (specConst === null) throw new Error("Invalid Bech32/Bech32m checksum");
+    return { hrp, data: data.slice(0, -6), specConst };
+  }
+
+  function segwitEncode(hrp, witver, witprog) {
+    if (witver < 0 || witver > 16) throw new Error("Invalid witness version");
+    const specConst = witver === 0 ? BECH32_CONST : BECH32M_CONST;
+    return bech32Encode(hrp, [witver].concat(convertBits(witprog, 8, 5, true)), specConst);
+  }
+
+  function segwitDecode(addr) {
+    const { hrp, data, specConst } = bech32Decode(addr);
+    if (data.length === 0) throw new Error("Empty SegWit data");
+    const witver = data[0];
+    if (witver > 16) throw new Error("Invalid witness version");
+    const program = new Uint8Array(convertBits(data.slice(1), 5, 8, false));
+    if (program.length < 2 || program.length > 40) throw new Error("Invalid witness program length");
+    if (witver === 0 && program.length !== 20 && program.length !== 32) {
+      throw new Error("Invalid witness v0 program length");
+    }
+    if (witver === 0 && specConst !== BECH32_CONST) throw new Error("Witness v0 must use Bech32");
+    if (witver !== 0 && specConst !== BECH32M_CONST) throw new Error("Witness v1+ must use Bech32m");
+    if (witver === 1 && program.length !== 32) throw new Error("Witness v1 (Taproot) program must be 32 bytes");
+    return { hrp, witver, program };
+  }
+
+  // ---- secp256k1 BigInt Arithmetic ----
+  function isOnCurve(x, y) {
+    if (x <= 0n || x >= SECP256K1_P || y <= 0n || y >= SECP256K1_P) return false;
+    return mod(y * y - (x * x * x + 7n), SECP256K1_P) === 0n;
+  }
+
+  function pointAdd(p1, p2) {
+    if (!p1) return p2;
+    if (!p2) return p1;
+    if (p1.x === p2.x) {
+      if (p1.y !== p2.y || p1.y === 0n) return null;
+      const lam = mod(3n * p1.x * p1.x * modInv(2n * p1.y, SECP256K1_P), SECP256K1_P);
+      const x3 = mod(lam * lam - 2n * p1.x, SECP256K1_P);
+      const y3 = mod(lam * (p1.x - x3) - p1.y, SECP256K1_P);
+      return { x: x3, y: y3 };
+    }
+    const lam = mod((p2.y - p1.y) * modInv(mod(p2.x - p1.x, SECP256K1_P), SECP256K1_P), SECP256K1_P);
+    const x3 = mod(lam * lam - p1.x - p2.x, SECP256K1_P);
+    const y3 = mod(lam * (p1.x - x3) - p1.y, SECP256K1_P);
+    return { x: x3, y: y3 };
+  }
+
+  function pointMul(k, pt = SECP256K1_G) {
+    let scalar = mod(k, SECP256K1_N);
+    if (scalar === 0n || !pt) return null;
+    let res = null;
+    let addend = pt;
+    while (scalar > 0n) {
+      if (scalar & 1n) res = pointAdd(res, addend);
+      addend = pointAdd(addend, addend);
+      scalar >>= 1n;
+    }
+    return res;
+  }
+
+  function liftX(x) {
+    if (x <= 0n || x >= SECP256K1_P) throw new Error("x coordinate out of range");
+    const ySq = mod(modPow(x, 3n, SECP256K1_P) + 7n, SECP256K1_P);
+    let y = modPow(ySq, (SECP256K1_P + 1n) / 4n, SECP256K1_P);
+    if (mod(y * y, SECP256K1_P) !== ySq) throw new Error("x coordinate is not on secp256k1");
+    if ((y & 1n) === 1n) y = SECP256K1_P - y;
+    return { x, y };
+  }
+
+  function compressPoint(pt) {
+    const prefix = (pt.y & 1n) === 0n ? 0x02 : 0x03;
+    return concatBytes(new Uint8Array([prefix]), bigIntToBytes(pt.x, 32));
+  }
+
+  function decompressPubkey(pub33) {
+    if (pub33.length !== 33 || (pub33[0] !== 2 && pub33[0] !== 3)) {
+      throw new Error("Compressed public key must be 33 bytes starting with 02 or 03");
+    }
+    const x = bytesToBigInt(pub33.subarray(1));
+    const pt = liftX(x);
+    let y = pt.y;
+    if ((y & 1n) !== BigInt(pub33[0] === 3 ? 1 : 0)) {
+      y = SECP256K1_P - y;
+    }
+    if (!isOnCurve(x, y)) throw new Error("Point is not on secp256k1");
+    return { x, y };
+  }
+
+  function parsePubkey(hexStr) {
+    const clean = hexStr.trim().toLowerCase().replace(/^0x/, "");
+    if (!/^[0-9a-f]+$/.test(clean)) throw new Error("Public key must be hexadecimal");
+    const raw = hexToBytes(clean);
+    let comp, uncomp, pt;
+    if (raw.length === 33 && (raw[0] === 2 || raw[0] === 3)) {
+      pt = decompressPubkey(raw);
+      comp = raw;
+      uncomp = concatBytes(new Uint8Array([0x04]), bigIntToBytes(pt.x, 32), bigIntToBytes(pt.y, 32));
+    } else if (raw.length === 65 && raw[0] === 4) {
+      const x = bytesToBigInt(raw.subarray(1, 33));
+      const y = bytesToBigInt(raw.subarray(33, 65));
+      if (!isOnCurve(x, y)) throw new Error("Uncompressed public key is not on secp256k1");
+      pt = { x, y };
+      comp = compressPoint(pt);
+      uncomp = raw;
+    } else {
+      throw new Error("Public key must be 33-byte compressed (02/03) or 65-byte uncompressed (04)");
+    }
+    return {
+      compressedBytes: comp,
+      uncompressedBytes: uncomp,
+      compressedHex: bytesToHex(comp),
+      uncompressedHex: bytesToHex(uncomp),
+      xOnlyHex: bytesToHex(comp.subarray(1)),
+      point: pt
+    };
+  }
+
+  function taprootTweakPubkey(xOnly32) {
+    if (xOnly32.length !== 32) throw new Error("x-only pubkey must be 32 bytes");
+    const pPt = liftX(bytesToBigInt(xOnly32));
+    const tweakInt = bytesToBigInt(taggedHash("TapTweak", xOnly32));
+    if (tweakInt >= SECP256K1_N) throw new Error("TapTweak >= curve order");
+    const qPt = pointAdd(pPt, pointMul(tweakInt));
+    if (!qPt) throw new Error("Taproot tweaked point at infinity");
+    return bigIntToBytes(qPt.x, 32);
+  }
+
+  function pubkeyToP2pkh(pubBytes, testnet = false) {
+    const ver = new Uint8Array([testnet ? 0x6f : 0x00]);
+    return b58checkEncode(concatBytes(ver, hash160(pubBytes)));
+  }
+
+  function pubkeyToP2shP2wpkh(pub33, testnet = false) {
+    const redeem = concatBytes(new Uint8Array([0x00, 0x14]), hash160(pub33));
+    const ver = new Uint8Array([testnet ? 0xc4 : 0x05]);
+    return b58checkEncode(concatBytes(ver, hash160(redeem)));
+  }
+
+  function pubkeyToP2wpkh(pub33, testnet = false) {
+    return segwitEncode(testnet ? "tb" : "bc", 0, hash160(pub33));
+  }
+
+  function pubkeyToP2tr(pub33, testnet = false) {
+    return segwitEncode(testnet ? "tb" : "bc", 1, taprootTweakPubkey(pub33.subarray(1)));
+  }
+
+  function deriveAllFormatsFromPubkey(pubHex, testnet = false) {
+    const parsed = parsePubkey(pubHex);
+    const comp = parsed.compressedBytes;
+    const uncomp = parsed.uncompressedBytes;
+    const hrp = testnet ? "tb" : "bc";
+    const h160Comp = hash160(comp);
+    const h160Uncomp = hash160(uncomp);
+    const tweakedX = taprootTweakPubkey(comp.subarray(1));
+
+    const p2pkCompSpk = concatBytes(new Uint8Array([comp.length]), comp, new Uint8Array([0xac]));
+    const p2pkUncompSpk = concatBytes(new Uint8Array([uncomp.length]), uncomp, new Uint8Array([0xac]));
+    const p2pkhCompSpk = concatBytes(new Uint8Array([0x76, 0xa9, 0x14]), h160Comp, new Uint8Array([0x88, 0xac]));
+    const p2pkhUncompSpk = concatBytes(new Uint8Array([0x76, 0xa9, 0x14]), h160Uncomp, new Uint8Array([0x88, 0xac]));
+    const redeem = concatBytes(new Uint8Array([0x00, 0x14]), h160Comp);
+    const p2shSpk = concatBytes(new Uint8Array([0xa9, 0x14]), hash160(redeem), new Uint8Array([0x87]));
+    const p2wpkhSpk = concatBytes(new Uint8Array([0x00, 0x14]), h160Comp);
+    const p2trSpk = concatBytes(new Uint8Array([0x51, 0x20]), tweakedX);
+
+    const aP2pkhComp = pubkeyToP2pkh(comp, testnet);
+    const aP2pkhUncomp = pubkeyToP2pkh(uncomp, testnet);
+    const aP2sh = pubkeyToP2shP2wpkh(comp, testnet);
+    const aP2wpkh = pubkeyToP2wpkh(comp, testnet);
+    const aP2tr = segwitEncode(hrp, 1, tweakedX);
+
+    const shComp = scripthashEsplora(p2pkCompSpk);
+    const shUncomp = scripthashEsplora(p2pkUncompSpk);
+
+    return {
+      pubkeyCompressed: parsed.compressedHex,
+      pubkeyUncompressed: parsed.uncompressedHex,
+      xOnly: parsed.xOnlyHex,
+      network: testnet ? "testnet" : "mainnet",
+      formats: [
+        { format: "P2PK (Compressed)", keyId: "p2pk_compressed", address: `P2PK:${shComp.slice(0, 16)}...`, lookupKind: "scripthash", lookupId: shComp, scriptPubKeyHex: bytesToHex(p2pkCompSpk), hashLocked: false },
+        { format: "P2PK (Uncompressed)", keyId: "p2pk_uncompressed", address: `P2PK:${shUncomp.slice(0, 16)}...`, lookupKind: "scripthash", lookupId: shUncomp, scriptPubKeyHex: bytesToHex(p2pkUncompSpk), hashLocked: false },
+        { format: "P2PKH (Compressed)", keyId: "p2pkh_compressed", address: aP2pkhComp, lookupKind: "address", lookupId: aP2pkhComp, scriptPubKeyHex: bytesToHex(p2pkhCompSpk), hashLocked: true },
+        { format: "P2PKH (Uncompressed)", keyId: "p2pkh_uncompressed", address: aP2pkhUncomp, lookupKind: "address", lookupId: aP2pkhUncomp, scriptPubKeyHex: bytesToHex(p2pkhUncompSpk), hashLocked: true },
+        { format: "P2SH-P2WPKH (Nested SegWit)", keyId: "p2sh_p2wpkh", address: aP2sh, lookupKind: "address", lookupId: aP2sh, scriptPubKeyHex: bytesToHex(p2shSpk), hashLocked: true },
+        { format: "P2WPKH (Native SegWit)", keyId: "p2wpkh", address: aP2wpkh, lookupKind: "address", lookupId: aP2wpkh, scriptPubKeyHex: bytesToHex(p2wpkhSpk), hashLocked: true },
+        { format: "P2TR (Taproot BIP-86)", keyId: "p2tr", address: aP2tr, lookupKind: "address", lookupId: aP2tr, scriptPubKeyHex: bytesToHex(p2trSpk), hashLocked: false }
+      ]
+    };
+  }
+
+  // ---- Private Key Detection ----
+  function checkNotPrivateKey(value) {
+    const s = (value || "").trim();
+    if (!s) return;
+
+    for (const pfx of EXT_PRIV_PREFIXES) {
+      if (s.startsWith(pfx) && s.length >= 20) {
+        throw new PrivateKeyRejectedError(
+          `Rejected extended private key (${pfx}...). Never paste private keys; use xpub/ypub/zpub/tpub/upub/vpub.`
+        );
+      }
+    }
+
+    const words = s.split(/\s+/);
+    if ([12, 15, 18, 21, 24].includes(words.length) && words.every((w) => /^[a-z]{2,12}$/.test(w))) {
+      throw new PrivateKeyRejectedError(
+        "Rejected mnemonic seed phrase. Never enter seed words into an exposure auditor."
+      );
+    }
+
+    const hexCandidate = s.toLowerCase().startsWith("0x") ? s.slice(2) : s;
+    if (hexCandidate.length === 64 && /^[0-9a-fA-F]{64}$/.test(hexCandidate)) {
+      throw new PrivateKeyRejectedError(
+        "Rejected 64-hex-character (32-byte) input because it may be a raw private key. Provide a 33-byte (02/03...) or 65-byte (04...) public key or a bc1p... address."
+      );
+    }
+
+    if (/^[1-9A-HJ-NP-Za-km-z]{30,120}$/.test(s)) {
+      try {
+        const payload = b58checkDecode(s);
+        if (payload.length >= 4) {
+          const verHex = bytesToHex(payload.subarray(0, 4));
+          if (EXT_PRIV_VERSIONS[verHex]) {
+            throw new PrivateKeyRejectedError(`Rejected extended private key (${EXT_PRIV_VERSIONS[verHex]}).`);
+          }
+        }
+        if ((payload[0] === 0x80 || payload[0] === 0xef) && (payload.length === 33 || (payload.length === 34 && payload[33] === 0x01))) {
+          throw new PrivateKeyRejectedError("Rejected WIF private key. Never paste WIF secrets.");
+        }
+      } catch (err) {
+        if (err instanceof PrivateKeyRejectedError) throw err;
+      }
+    }
+  }
+
+  // ---- BIP-32 Public Key Derivation ----
+  function parseExtPubKey(extkey) {
+    checkNotPrivateKey(extkey);
+    const raw = b58checkDecode(extkey.trim());
+    if (raw.length !== 78) throw new Error(`Extended public key must decode to 78 bytes (got ${raw.length})`);
+    const verHex = bytesToHex(raw.subarray(0, 4));
+    if (EXT_PRIV_VERSIONS[verHex]) {
+      throw new PrivateKeyRejectedError(`Rejected extended private key (${EXT_PRIV_VERSIONS[verHex]}).`);
+    }
+    const meta = EXT_PUB_VERSIONS[verHex];
+    if (!meta) throw new Error(`Unsupported extended key version: ${verHex}`);
+    const chainCode = raw.subarray(13, 45);
+    const pubkey = raw.subarray(45, 78);
+    decompressPubkey(pubkey);
+    return {
+      prefix: meta.prefix,
+      network: meta.network,
+      defaultScript: meta.defaultScript,
+      depth: raw[4],
+      chainCode,
+      pubkey
+    };
+  }
+
+  function ckdPub(pub33, chainCode, index) {
+    if (index < 0 || index >= 0x80000000) throw new Error("Hardened derivation is impossible from an xpub");
+    const parentPt = decompressPubkey(pub33);
+    const idxBytes = new Uint8Array(4);
+    new DataView(idxBytes.buffer).setUint32(0, index, false);
+    const digest = hmacSha512(chainCode, concatBytes(pub33, idxBytes));
+    const il = bytesToBigInt(digest.subarray(0, 32));
+    const ir = digest.subarray(32);
+    if (il >= SECP256K1_N) throw new Error("BIP-32 derived tweak >= curve order");
+    const childPt = pointAdd(pointMul(il), parentPt);
+    if (!childPt) throw new Error("BIP-32 derived point at infinity");
+    return { pubkey: compressPoint(childPt), chainCode: ir };
+  }
+
+  function deriveHdAddresses(extkey, scriptType = "auto", count = 20, chains = [0, 1]) {
+    const parsed = parseExtPubKey(extkey);
+    const resolved = scriptType === "auto" ? parsed.defaultScript : scriptType;
+    if (!["p2pkh", "p2sh-p2wpkh", "p2wpkh", "p2tr"].includes(resolved)) {
+      throw new Error(`Unsupported script type: ${resolved}`);
+    }
+    const testnet = parsed.network === "testnet";
+    const addresses = [];
+    for (const chain of chains) {
+      if (chain !== 0 && chain !== 1) throw new Error("Chain must be 0 or 1");
+      const ch = ckdPub(parsed.pubkey, parsed.chainCode, chain);
+      const chainLabel = chain === 0 ? "receive" : "change";
+      for (let i = 0; i < count; i++) {
+        const child = ckdPub(ch.pubkey, ch.chainCode, i);
+        let addr;
+        if (resolved === "p2pkh") addr = pubkeyToP2pkh(child.pubkey, testnet);
+        else if (resolved === "p2sh-p2wpkh") addr = pubkeyToP2shP2wpkh(child.pubkey, testnet);
+        else if (resolved === "p2wpkh") addr = pubkeyToP2wpkh(child.pubkey, testnet);
+        else addr = pubkeyToP2tr(child.pubkey, testnet);
+        addresses.push({
+          chain,
+          chainLabel,
+          index: i,
+          path: `${chain}/${i}`,
+          scriptType: resolved.toUpperCase(),
+          address: addr,
+          pubkeyHex: bytesToHex(child.pubkey)
+        });
+      }
+    }
+    return {
+      extkeyPrefix: parsed.prefix,
+      network: parsed.network,
+      scriptType: resolved,
+      countPerChain: count,
+      chains: chains.slice(),
+      addresses
+    };
+  }
+
+  // ---- Address Classification ----
+  function classifyAddress(addr) {
+    const s = addr.trim();
+    checkNotPrivateKey(s);
+    const lower = s.toLowerCase();
+    if (lower.startsWith("bc1") || lower.startsWith("tb1") || lower.startsWith("bcrt1")) {
+      const { hrp, witver, program } = segwitDecode(s);
+      const network = hrp === "bc" ? "mainnet" : (hrp === "tb" || hrp === "bcrt" ? "testnet" : null);
+      if (!network) throw new Error(`Unsupported Bech32 HRP: ${hrp}`);
+      let type, hashLocked, spk;
+      if (witver === 0 && program.length === 20) {
+        type = "P2WPKH"; hashLocked = true;
+        spk = concatBytes(new Uint8Array([0x00, 0x14]), program);
+      } else if (witver === 0 && program.length === 32) {
+        type = "P2WSH"; hashLocked = true;
+        spk = concatBytes(new Uint8Array([0x00, 0x20]), program);
+      } else if (witver === 1 && program.length === 32) {
+        type = "P2TR"; hashLocked = false;
+        spk = concatBytes(new Uint8Array([0x51, 0x20]), program);
+      } else {
+        type = `WITNESS_V${witver}`; hashLocked = false;
+        const opVer = witver === 0 ? 0x00 : 0x50 + witver;
+        spk = concatBytes(new Uint8Array([opVer, program.length]), program);
+      }
+      return {
+        address: s,
+        type,
+        network,
+        hashLocked,
+        scriptPubKeyHex: bytesToHex(spk),
+        scripthash: scripthashEsplora(spk)
+      };
+    }
+
+    const payload = b58checkDecode(s);
+    if (payload.length !== 21) throw new Error("Invalid Base58 address payload length");
+    const ver = payload[0];
+    const h = payload.subarray(1);
+    let type, network, spk;
+    if (ver === 0x00) {
+      type = "P2PKH"; network = "mainnet";
+      spk = concatBytes(new Uint8Array([0x76, 0xa9, 0x14]), h, new Uint8Array([0x88, 0xac]));
+    } else if (ver === 0x6f) {
+      type = "P2PKH"; network = "testnet";
+      spk = concatBytes(new Uint8Array([0x76, 0xa9, 0x14]), h, new Uint8Array([0x88, 0xac]));
+    } else if (ver === 0x05) {
+      type = "P2SH"; network = "mainnet";
+      spk = concatBytes(new Uint8Array([0xa9, 0x14]), h, new Uint8Array([0x87]));
+    } else if (ver === 0xc4) {
+      type = "P2SH"; network = "testnet";
+      spk = concatBytes(new Uint8Array([0xa9, 0x14]), h, new Uint8Array([0x87]));
+    } else {
+      throw new Error(`Unsupported Base58Check address version: 0x${ver.toString(16)}`);
+    }
+    return {
+      address: s,
+      type,
+      network,
+      hashLocked: true,
+      scriptPubKeyHex: bytesToHex(spk),
+      scripthash: scripthashEsplora(spk)
+    };
+  }
+
+  // ---- Raw Tx Parser & ECDSA Forensics ----
+  function readU32LE(buf, off) {
+    return (buf[off] | (buf[off + 1] << 8) | (buf[off + 2] << 16) | (buf[off + 3] << 24)) >>> 0;
+  }
+
+  function readU64LE(buf, off) {
+    let v = 0n;
+    for (let i = 7; i >= 0; i--) v = (v << 8n) | BigInt(buf[off + i]);
+    return Number(v);
+  }
+
+  function readVarInt(buf, offset) {
+    if (offset >= buf.length) throw new Error("Unexpected EOF reading varint");
+    const first = buf[offset++];
+    if (first < 0xfd) return { value: first, offset };
+    if (first === 0xfd) {
+      if (offset + 2 > buf.length) throw new Error("Truncated uint16 varint");
+      return { value: buf[offset] | (buf[offset + 1] << 8), offset: offset + 2 };
+    }
+    if (first === 0xfe) {
+      if (offset + 4 > buf.length) throw new Error("Truncated uint32 varint");
+      return { value: readU32LE(buf, offset), offset: offset + 4 };
+    }
+    if (offset + 8 > buf.length) throw new Error("Truncated uint64 varint");
+    return { value: readU64LE(buf, offset), offset: offset + 8 };
+  }
+
+  function parseRawTx(txHex) {
+    const clean = txHex.replace(/\s+/g, "");
+    if (!clean || clean.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(clean)) {
+      throw new Error("Raw transaction must be valid even-length hex");
+    }
+    const raw = hexToBytes(clean);
+    if (raw.length < 10) throw new Error("Raw transaction too short");
+
+    let offset = 0;
+    const version = readU32LE(raw, offset);
+    offset += 4;
+    let segwit = false;
+    if (offset + 2 <= raw.length && raw[offset] === 0x00 && raw[offset + 1] !== 0x00) {
+      segwit = true;
+      offset += 2;
+    }
+
+    const vinRead = readVarInt(raw, offset);
+    const vinCount = vinRead.value;
+    offset = vinRead.offset;
+    const vin = [];
+    for (let i = 0; i < vinCount; i++) {
+      if (offset + 36 > raw.length) throw new Error("Truncated tx input");
+      const prevTxid = bytesToHex(raw.subarray(offset, offset + 32).slice().reverse());
+      offset += 32;
+      const voutIdx = readU32LE(raw, offset);
+      offset += 4;
+      const slRead = readVarInt(raw, offset);
+      offset = slRead.offset;
+      if (offset + slRead.value + 4 > raw.length) throw new Error("Truncated scriptSig");
+      const scriptsig = bytesToHex(raw.subarray(offset, offset + slRead.value));
+      offset += slRead.value;
+      const sequence = readU32LE(raw, offset);
+      offset += 4;
+      vin.push({ txid: prevTxid, vout: voutIdx, scriptsig, sequence, witness: [] });
+    }
+
+    const voutRead = readVarInt(raw, offset);
+    const voutCount = voutRead.value;
+    offset = voutRead.offset;
+    const vout = [];
+    for (let i = 0; i < voutCount; i++) {
+      if (offset + 8 > raw.length) throw new Error("Truncated tx output");
+      const value = readU64LE(raw, offset);
+      offset += 8;
+      const spkRead = readVarInt(raw, offset);
+      offset = spkRead.offset;
+      if (offset + spkRead.value > raw.length) throw new Error("Truncated scriptPubKey");
+      const scriptpubkey = bytesToHex(raw.subarray(offset, offset + spkRead.value));
+      offset += spkRead.value;
+      vout.push({ value, scriptpubkey });
+    }
+
+    const voutEnd = offset;
+    if (segwit) {
+      for (let i = 0; i < vinCount; i++) {
+        const wCountRead = readVarInt(raw, offset);
+        offset = wCountRead.offset;
+        const items = [];
+        for (let w = 0; w < wCountRead.value; w++) {
+          const itemLenRead = readVarInt(raw, offset);
+          offset = itemLenRead.offset;
+          if (offset + itemLenRead.value > raw.length) throw new Error("Truncated witness item");
+          items.push(bytesToHex(raw.subarray(offset, offset + itemLenRead.value)));
+          offset += itemLenRead.value;
+        }
+        vin[i].witness = items;
+      }
+    }
+
+    if (offset + 4 !== raw.length) throw new Error("Invalid locktime length or trailing bytes");
+    const locktime = readU32LE(raw, offset);
+    let txid, wtxid;
+    if (segwit) {
+      const legacy = concatBytes(raw.subarray(0, 4), raw.subarray(6, voutEnd), raw.subarray(offset, offset + 4));
+      txid = bytesToHex(hash256(legacy).slice().reverse());
+      wtxid = bytesToHex(hash256(raw).slice().reverse());
+    } else {
+      txid = bytesToHex(hash256(raw).slice().reverse());
+      wtxid = txid;
+    }
+    return { txid, wtxid, version, segwit, vin, vout, locktime };
+  }
+
+  function parseScriptPushes(scriptBytes) {
+    const pushes = [];
+    let i = 0;
+    const n = scriptBytes.length;
+    while (i < n) {
+      const op = scriptBytes[i++];
+      if (op >= 1 && op <= 75) {
+        if (i + op > n) break;
+        pushes.push(scriptBytes.subarray(i, i + op));
+        i += op;
+      } else if (op === 0x4c) {
+        if (i >= n) break;
+        const len = scriptBytes[i++];
+        if (i + len > n) break;
+        pushes.push(scriptBytes.subarray(i, i + len));
+        i += len;
+      } else if (op === 0x4d) {
+        if (i + 2 > n) break;
+        const len = scriptBytes[i] | (scriptBytes[i + 1] << 8);
+        i += 2;
+        if (i + len > n) break;
+        pushes.push(scriptBytes.subarray(i, i + len));
+        i += len;
+      } else if (op === 0x4e) {
+        if (i + 4 > n) break;
+        const len = readU32LE(scriptBytes, i);
+        i += 4;
+        if (i + len > n) break;
+        pushes.push(scriptBytes.subarray(i, i + len));
+        i += len;
+      }
+    }
+    return pushes;
+  }
+
+  function isValidSecp256k1PubkeyBytes(data) {
+    if (data.length === 33 && (data[0] === 2 || data[0] === 3)) {
+      try { decompressPubkey(data); return true; } catch { return false; }
+    }
+    if (data.length === 65 && data[0] === 4) {
+      return isOnCurve(bytesToBigInt(data.subarray(1, 33)), bytesToBigInt(data.subarray(33, 65)));
+    }
+    return false;
+  }
+
+  function parseDerEcdsaSig(sigBytes) {
+    if (sigBytes.length < 9 || sigBytes.length > 73) return null;
+    const sighash = sigBytes[sigBytes.length - 1];
+    const der = sigBytes.subarray(0, sigBytes.length - 1);
+    if (der[0] !== 0x30 || der[1] + 2 !== der.length) return null;
+    let idx = 2;
+    if (idx + 2 > der.length || der[idx] !== 0x02) return null;
+    const rLen = der[idx + 1];
+    idx += 2;
+    if (rLen === 0 || idx + rLen + 2 > der.length) return null;
+    const rBytes = der.subarray(idx, idx + rLen);
+    idx += rLen;
+    if (der[idx] !== 0x02) return null;
+    const sLen = der[idx + 1];
+    idx += 2;
+    if (sLen === 0 || idx + sLen !== der.length) return null;
+    const sBytes = der.subarray(idx, idx + sLen);
+    const rInt = bytesToBigInt(rBytes);
+    const sInt = bytesToBigInt(sBytes);
+    if (rInt < 1n || rInt >= SECP256K1_N || sInt < 1n || sInt >= SECP256K1_N) return null;
+    return {
+      r: bytesToHex(bigIntToBytes(rInt, 32)),
+      s: bytesToHex(bigIntToBytes(sInt, 32)),
+      sighash
+    };
+  }
+
+  function analyzeTransactions(txList) {
+    const exposedPubkeys = [];
+    const seen = new Set();
+    const signatures = [];
+
+    function addPubkey(pkHex, source, txid, index, keyKind = "secp256k1") {
+      const k = `${pkHex}|${source}|${txid}|${index}`;
+      if (seen.has(k)) return;
+      seen.add(k);
+      exposedPubkeys.push({ pubkey: pkHex, keyKind, source, txid, index });
+    }
+
+    for (const tx of txList) {
+      const txid = tx.txid || "unknown";
+      const vins = tx.vin || [];
+      for (let vinIdx = 0; vinIdx < vins.length; vinIdx++) {
+        const vin = vins[vinIdx];
+        if (vin.is_coinbase) continue;
+        const vinPubkeys = [];
+        const vinSigs = [];
+
+        if (vin.scriptsig) {
+          try {
+            const pushes = parseScriptPushes(hexToBytes(vin.scriptsig));
+            for (const p of pushes) {
+              const sig = parseDerEcdsaSig(p);
+              if (sig) vinSigs.push({ ...sig, location: "scriptSig" });
+              else if (isValidSecp256k1PubkeyBytes(p)) {
+                const pkHex = bytesToHex(p);
+                vinPubkeys.push(pkHex);
+                addPubkey(pkHex, "scriptSig", txid, vinIdx);
+              }
+            }
+            if (pushes.length > 0 && pushes[pushes.length - 1].length >= 34) {
+              for (const sub of parseScriptPushes(pushes[pushes.length - 1])) {
+                if (isValidSecp256k1PubkeyBytes(sub)) {
+                  const pkHex = bytesToHex(sub);
+                  vinPubkeys.push(pkHex);
+                  addPubkey(pkHex, "P2SH redeemScript", txid, vinIdx);
+                }
+              }
+            }
+          } catch {}
+        }
+
+        const witness = vin.witness || [];
+        for (let wIdx = 0; wIdx < witness.length; wIdx++) {
+          if (!witness[wIdx]) continue;
+          try {
+            const item = hexToBytes(witness[wIdx]);
+            const sig = parseDerEcdsaSig(item);
+            if (sig) {
+              vinSigs.push({ ...sig, location: "witness" });
+            } else if (isValidSecp256k1PubkeyBytes(item)) {
+              const pkHex = bytesToHex(item);
+              vinPubkeys.push(pkHex);
+              addPubkey(pkHex, "witness", txid, vinIdx);
+            } else if (wIdx === witness.length - 1 && item.length >= 34) {
+              if ([0xc0, 0xc2, 0xc4].includes(item[0] & 0xfe) && (item.length - 33) % 32 === 0) {
+                const internalX = item.subarray(1, 33);
+                try {
+                  liftX(bytesToBigInt(internalX));
+                  addPubkey(bytesToHex(internalX), "Taproot control block (internal x-only)", txid, vinIdx, "x-only");
+                } catch {}
+              }
+              for (const sub of parseScriptPushes(item)) {
+                if (isValidSecp256k1PubkeyBytes(sub)) {
+                  const pkHex = bytesToHex(sub);
+                  vinPubkeys.push(pkHex);
+                  addPubkey(pkHex, "P2WSH witnessScript", txid, vinIdx);
+                }
+              }
+            }
+          } catch {}
+        }
+
+        const uniqPks = Array.from(new Set(vinPubkeys));
+        const assoc = uniqPks.length === 1 ? uniqPks[0] : (uniqPks.length > 1 ? uniqPks.join(", ") : null);
+        for (const s of vinSigs) {
+          signatures.push({ txid, vin: vinIdx, r: s.r, s: s.s, sighash: s.sighash, location: s.location, pubkey: assoc });
+        }
+      }
+
+      const vouts = tx.vout || [];
+      for (let voutIdx = 0; voutIdx < vouts.length; voutIdx++) {
+        const spkHex = vouts[voutIdx].scriptpubkey;
+        if (!spkHex) continue;
+        try {
+          const spk = hexToBytes(spkHex);
+          if ((spk.length === 35 || spk.length === 67) && spk[0] === spk.length - 2 && spk[spk.length - 1] === 0xac) {
+            const cand = spk.subarray(1, spk.length - 1);
+            if (isValidSecp256k1PubkeyBytes(cand)) addPubkey(bytesToHex(cand), "scriptPubKey (P2PK)", txid, voutIdx);
+          } else if (spk.length === 34 && spk[0] === 0x51 && spk[1] === 0x20) {
+            const xb = spk.subarray(2);
+            try {
+              liftX(bytesToBigInt(xb));
+              addPubkey(bytesToHex(xb), "scriptPubKey (P2TR tweaked x-only)", txid, voutIdx, "x-only");
+            } catch {}
+          } else if (spk.length >= 37 && spk[spk.length - 1] === 0xae) {
+            for (const sub of parseScriptPushes(spk.subarray(0, spk.length - 2))) {
+              if (isValidSecp256k1PubkeyBytes(sub)) addPubkey(bytesToHex(sub), "scriptPubKey (Bare Multisig)", txid, voutIdx);
+            }
+          }
+        } catch {}
+      }
+    }
+
+    const byR = new Map();
+    for (const sig of signatures) {
+      if (!byR.has(sig.r)) byR.set(sig.r, []);
+      byR.get(sig.r).push(sig);
+    }
+    const rReuseAlerts = [];
+    for (const [rHex, entries] of byR.entries()) {
+      if (entries.length >= 2) {
+        rReuseAlerts.push({
+          severity: "CRITICAL",
+          code: "ECDSA_NONCE_REUSE_CRITICAL",
+          r: rHex,
+          count: entries.length,
+          entries,
+          detail: `ECDSA nonce (r) reused across ${entries.length} signatures!`
+        });
+      }
+    }
+    return {
+      transactionsAnalyzed: txList.length,
+      exposedPubkeys,
+      signatures,
+      rReuseAlerts,
+      hasRReuse: rReuseAlerts.length > 0
+    };
+  }
+
+  // ---- Exposure Classification & Cross-Format Propagation ----
+  function extractEsploraStats(payload) {
+    const c = payload.chain_stats || {};
+    const m = payload.mempool_stats || {};
+    const funded = Number(c.funded_txo_count || 0) + Number(m.funded_txo_count || 0);
+    const spent = Number(c.spent_txo_count || 0) + Number(m.spent_txo_count || 0);
+    const fundedSum = Number(c.funded_txo_sum || 0) + Number(m.funded_txo_sum || 0);
+    const spentSum = Number(c.spent_txo_sum || 0) + Number(m.spent_txo_sum || 0);
+    const txCount = Number(c.tx_count || 0) + Number(m.tx_count || 0);
+    return {
+      funded_txo_count: funded,
+      spent_txo_count: spent,
+      balance_sats: fundedSum - spentSum,
+      tx_count: txCount
+    };
+  }
+
+  function evaluateExposure(targetLabel, scriptType, hashLocked, stats, offlineOrError = null, extra = {}) {
+    const base = {
+      target: targetLabel,
+      script_type: scriptType,
+      hash_locked: hashLocked,
+      propagated_from: [],
+      ...extra
+    };
+    if (offlineOrError !== null || !stats) {
+      return {
+        ...base,
+        status: "UNVERIFIED_OFFLINE",
+        public_key_exposed: null,
+        at_risk: null,
+        exposure_label: hashLocked ? OFFLINE_HASH_LOCKED_LABEL : OFFLINE_P2TR_LABEL,
+        funded_txo_count: null,
+        spent_txo_count: null,
+        balance_sats: null,
+        tx_count: null,
+        error: offlineOrError
+      };
+    }
+
+    const { funded_txo_count: funded, spent_txo_count: spent, balance_sats: bal, tx_count: txCount } = stats;
+    let status, exposed, atRisk, label;
+
+    if (!hashLocked) {
+      if (funded > 0 && bal > 0) {
+        status = "EXPOSED_AT_RISK"; exposed = true; atRisk = true;
+        label = "Public Key Exposed: YES (visible in scriptPubKey & holds funds)";
+      } else if (funded > 0) {
+        status = "EXPOSED_SPENT_EMPTY"; exposed = true; atRisk = false;
+        label = "Public Key Exposed: YES (visible in scriptPubKey, 0 balance)";
+      } else {
+        status = "EXPOSED_BY_DESIGN_UNUSED"; exposed = false; atRisk = false;
+        label = "Public Key Exposed: NO ON-CHAIN TXS (by design exposed upon funding)";
+      }
+    } else {
+      if (spent > 0 && bal > 0) {
+        status = "EXPOSED_AT_RISK"; exposed = true; atRisk = true;
+        label = "Public Key Exposed: YES (spent previously & currently holds funds \u2014 address reuse)";
+      } else if (spent > 0) {
+        status = "EXPOSED_SPENT_EMPTY"; exposed = true; atRisk = false;
+        label = "Public Key Exposed: YES (spent, 0 balance \u2014 do not reuse)";
+      } else if (funded > 0) {
+        status = "HASH_LOCKED_UNSPENT"; exposed = false; atRisk = false;
+        label = "Public Key Exposed: NO (hash-locked & unspent)";
+      } else {
+        status = "UNUSED"; exposed = false; atRisk = false;
+        label = "Public Key Exposed: NO (unused)";
+      }
+    }
+
+    return {
+      ...base,
+      status,
+      public_key_exposed: exposed,
+      at_risk: atRisk,
+      exposure_label: label,
+      funded_txo_count: funded,
+      spent_txo_count: spent,
+      balance_sats: bal,
+      tx_count: txCount,
+      error: null
+    };
+  }
+
+  function applyCrossFormatPropagation(results) {
+    const exposedSources = results
+      .filter((r) => r.public_key_exposed === true)
+      .map((r) => `${r.format || r.script_type} (${r.address || r.target})`);
+    if (exposedSources.length === 0) return { results, exposedSources };
+    for (const r of results) {
+      if (r.public_key_exposed !== true) {
+        r.propagated_from = exposedSources.slice();
+        r.public_key_exposed = true;
+        r.status = "EXPOSED_CROSS_FORMAT";
+        r.at_risk = Boolean(r.balance_sats && r.balance_sats > 0);
+        r.exposure_label = r.at_risk
+          ? "Public Key Exposed: YES (cross-format propagation \u2014 sibling format exposed & this address holds funds)"
+          : "Public Key Exposed: YES (cross-format propagation from sibling format)";
+      }
+    }
+    return { results, exposedSources };
+  }
+
+  const BtcPubkeyAudit = {
+    SECP256K1_P,
+    SECP256K1_N,
+    OFFLINE_HASH_LOCKED_LABEL,
+    OFFLINE_P2TR_LABEL,
+    PrivateKeyRejectedError,
+    sha256,
+    sha512,
+    hmacSha512,
+    ripemd160,
+    hash256,
+    hash160,
+    taggedHash,
+    scripthashEsplora,
+    b58encode,
+    b58decode,
+    b58checkEncode,
+    b58checkDecode,
+    segwitEncode,
+    segwitDecode,
+    parsePubkey,
+    taprootTweakPubkey,
+    deriveAllFormatsFromPubkey,
+    checkNotPrivateKey,
+    parseExtPubKey,
+    ckdPub,
+    deriveHdAddresses,
+    classifyAddress,
+    parseRawTx,
+    analyzeTransactions,
+    extractEsploraStats,
+    evaluateExposure,
+    applyCrossFormatPropagation,
+    bytesToHex,
+    hexToBytes
+  };
+
+  root.BtcPubkeyAudit = BtcPubkeyAudit;
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = BtcPubkeyAudit;
+  }
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+
+<script>
+(function () {
+  "use strict";
+  const A = window.BtcPubkeyAudit;
+
+  // ---- Theme Toggle ----
+  const themeBtn = document.getElementById("theme-toggle");
+  function setTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    themeBtn.textContent = theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode";
+    try { localStorage.setItem("btc_audit_theme", theme); } catch {}
+  }
+  const savedTheme = (() => { try { return localStorage.getItem("btc_audit_theme"); } catch { return null; } })();
+  if (savedTheme === "light" || savedTheme === "dark") {
+    setTheme(savedTheme);
+  } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
+    setTheme("light");
+  }
+  themeBtn.addEventListener("click", () => {
+    const cur = document.documentElement.getAttribute("data-theme") || "dark";
+    setTheme(cur === "dark" ? "light" : "dark");
+  });
+
+  // ---- Tabs ----
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById(btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  // ---- Utilities ----
+  function escHtml(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function downloadFile(filename, content, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function toCsv(rows) {
+    const cols = ["target", "path", "script_type", "network", "status", "public_key_exposed", "at_risk", "balance_sats", "funded_txo_count", "spent_txo_count", "propagated_from", "exposure_label", "error"];
+    const escapeCell = (v) => {
+      const s = Array.isArray(v) ? v.join("; ") : (v == null ? "" : String(v));
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    return [cols.join(",")].concat(rows.map((r) => cols.map((c) => escapeCell(r[c])).join(","))).join("\n");
+  }
+
+  function statusBadge(status) {
+    if (status === "EXPOSED_AT_RISK" || status === "EXPOSED_CROSS_FORMAT") {
+      return `<span class="badge b-danger">${escHtml(status)}</span>`;
+    }
+    if (status === "EXPOSED_SPENT_EMPTY" || status === "EXPOSED_BY_DESIGN_UNUSED") {
+      return `<span class="badge b-warn">${escHtml(status)}</span>`;
+    }
+    if (status === "HASH_LOCKED_UNSPENT") {
+      return `<span class="badge b-ok">${escHtml(status)}</span>`;
+    }
+    if (status === "UNVERIFIED_OFFLINE") {
+      return `<span class="badge b-info">${escHtml(status)}</span>`;
+    }
+    return `<span class="badge b-muted">${escHtml(status)}</span>`;
+  }
+
+  function formatBtc(sats) {
+    if (sats == null) return "\u2014";
+    return `${(sats / 1e8).toFixed(8)} BTC (${sats.toLocaleString()} sats)`;
+  }
+
+  async function fetchJson(url) {
+    const resp = await fetch(url, { headers: { Accept: "application/json" } });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status} from ${url}`);
+    return resp.json();
+  }
+
+  function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  function getApiBase() {
+    const preset = document.getElementById("api-preset").value;
+    if (preset === "custom") {
+      return (document.getElementById("custom-api-url").value.trim() || "https://mempool.space/api").replace(/\/+$/, "");
+    }
+    return preset.replace(/\/+$/, "");
+  }
+
+  document.getElementById("api-preset").addEventListener("change", (e) => {
+    document.getElementById("custom-api-wrap").classList.toggle("hidden", e.target.value !== "custom");
+  });
+
+  function renderForensicsBlock(forensics, title = "ECDSA & Script Forensics") {
+    if (!forensics) return "";
+    let html = `<div class="card"><h3>${escHtml(title)}</h3>`;
+    if (forensics.hasRReuse) {
+      html += `<div class="alert alert-danger"><strong>CRITICAL: ECDSA r-Value Nonce Reuse Detected!</strong> Reusing the same <code>r</code> value allows classical private-key recovery.<ul>`;
+      for (const al of forensics.rReuseAlerts) {
+        html += `<li><code>r = ${escHtml(al.r)}</code> (${al.count} signatures): `;
+        html += al.entries.map((e) => `tx <code>${escHtml(e.txid.slice(0, 14))}...</code> vin #${e.vin} (${escHtml(e.location)})`).join(", ");
+        html += `</li>`;
+      }
+      html += `</ul></div>`;
+    } else {
+      html += `<div class="alert alert-ok">Analyzed ${forensics.transactionsAnalyzed} transaction(s), ${forensics.signatures.length} ECDSA signature(s): no ECDSA <code>r</code>-value nonce reuse detected.</div>`;
+    }
+
+    if (forensics.exposedPubkeys.length > 0) {
+      html += `<div class="table-wrap"><table><thead><tr><th>Source</th><th>Kind</th><th>Transaction</th><th>Idx</th><th>Exposed Public Key</th></tr></thead><tbody>`;
+      for (const pk of forensics.exposedPubkeys) {
+        html += `<tr><td>${escHtml(pk.source)}</td><td>${escHtml(pk.keyKind)}</td><td><code>${escHtml(pk.txid.slice(0, 16))}...</code></td><td>${pk.index}</td><td><code>${escHtml(pk.pubkey)}</code></td></tr>`;
+      }
+      html += `</tbody></table></div>`;
+    } else {
+      html += `<p class="muted">No exposed secp256k1 public keys found in the supplied transactions.</p>`;
+    }
+    html += `</div>`;
+    return html;
+  }
+
+  function renderResultsTable(rows, showPath = false) {
+    let html = `<div class="table-wrap"><table><thead><tr>`;
+    if (showPath) html += `<th>Path</th>`;
+    html += `<th>Target / Address</th><th>Format</th><th>Status</th><th>Balance</th><th>Funded / Spent</th><th>Exposure Assessment</th></tr></thead><tbody>`;
+    for (const r of rows) {
+      const counts = r.funded_txo_count == null ? "\u2014" : `${r.funded_txo_count} / ${r.spent_txo_count}`;
+      const propNote = r.propagated_from && r.propagated_from.length
+        ? `<div class="muted" style="margin-top:3px;">Propagated from: ${escHtml(r.propagated_from.join(", "))}</div>`
+        : "";
+      const errNote = r.error && r.error !== "offline mode"
+        ? `<div class="muted" style="margin-top:3px;">API note: ${escHtml(r.error)}</div>`
+        : "";
+      html += `<tr>`;
+      if (showPath) html += `<td><code>${escHtml(r.path || "")}</code></td>`;
+      html += `<td><code>${escHtml(r.address || r.target)}</code></td>
+        <td>${escHtml(r.format || r.script_type)}</td>
+        <td>${statusBadge(r.status)}</td>
+        <td>${escHtml(formatBtc(r.balance_sats))}</td>
+        <td>${escHtml(counts)}</td>
+        <td>${escHtml(r.exposure_label)}${propNote}${errNote}</td>
+      </tr>`;
+    }
+    html += `</tbody></table></div>`;
+    return html;
+  }
+
+  // ---- TAB 1 LOGIC ----
+  let lastAddrExport = null;
+
+  document.getElementById("btn-demo-addr").addEventListener("click", () => {
+    document.getElementById("addr-input").value = [
+      "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa",
+      "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+      "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"
+    ].join("\n");
+  });
+
+  document.getElementById("btn-audit-addr").addEventListener("click", async () => {
+    const alertEl = document.getElementById("addr-alert");
+    const resEl = document.getElementById("addr-results");
+    alertEl.innerHTML = "";
+    resEl.innerHTML = "";
+    lastAddrExport = null;
+    document.getElementById("btn-export-addr-json").disabled = true;
+    document.getElementById("btn-export-addr-csv").disabled = true;
+
+    const lines = document.getElementById("addr-input").value
+      .split(/\r?\n/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+    if (lines.length === 0) {
+      alertEl.innerHTML = `<div class="alert alert-warn">Enter at least one Bitcoin address or 33B/65B hex public key.</div>`;
+      return;
+    }
+
+    try {
+      for (const line of lines) A.checkNotPrivateKey(line);
+    } catch (err) {
+      alertEl.innerHTML = `<div class="alert alert-danger"><strong>SECURITY BLOCKED:</strong> ${escHtml(err.message)}</div>`;
+      return;
+    }
+
+    const offline = document.getElementById("addr-offline").checked;
+    const checkTxs = document.getElementById("addr-check-txs").checked;
+    const apiBase = getApiBase();
+    const isTestnetApi = apiBase.includes("testnet");
+    const btn = document.getElementById("btn-audit-addr");
+    btn.disabled = true;
+    btn.textContent = "Auditing...";
+
+    try {
+      const allRows = [];
+      let outHtml = "";
+
+      for (const item of lines) {
+        const cleanHex = item.toLowerCase().replace(/^0x/, "");
+        const looksLikePubkey = /^[0-9a-f]+$/.test(cleanHex) && (cleanHex.length === 66 || cleanHex.length === 130);
+
+        if (looksLikePubkey) {
+          const derived = A.deriveAllFormatsFromPubkey(item, isTestnetApi);
+          const fmtRows = [];
+          const txs = [];
+
+          for (const fmt of derived.formats) {
+            if (offline) {
+              fmtRows.push(A.evaluateExposure(fmt.address, fmt.format, fmt.hashLocked, null, "offline mode", {
+                format: fmt.format, address: fmt.address, network: derived.network, lookup_kind: fmt.lookupKind, lookup_id: fmt.lookupId
+              }));
+              continue;
+            }
+            try {
+              const ep = fmt.lookupKind === "scripthash"
+                ? `${apiBase}/scripthash/${fmt.lookupId}`
+                : `${apiBase}/address/${fmt.lookupId}`;
+              const data = await fetchJson(ep);
+              const stats = A.extractEsploraStats(data);
+              fmtRows.push(A.evaluateExposure(fmt.address, fmt.format, fmt.hashLocked, stats, null, {
+                format: fmt.format, address: fmt.address, network: derived.network, lookup_kind: fmt.lookupKind, lookup_id: fmt.lookupId
+              }));
+              if (checkTxs && stats.tx_count > 0) {
+                const txEp = fmt.lookupKind === "scripthash"
+                  ? `${apiBase}/scripthash/${fmt.lookupId}/txs`
+                  : `${apiBase}/address/${fmt.lookupId}/txs`;
+                const list = await fetchJson(txEp);
+                if (Array.isArray(list)) txs.push(...list);
+              }
+              await sleep(120);
+            } catch (err) {
+              fmtRows.push(A.evaluateExposure(fmt.address, fmt.format, fmt.hashLocked, null, err.message, {
+                format: fmt.format, address: fmt.address, network: derived.network, lookup_kind: fmt.lookupKind, lookup_id: fmt.lookupId
+              }));
+            }
+          }
+
+          const { exposedSources } = A.applyCrossFormatPropagation(fmtRows);
+          allRows.push(...fmtRows);
+          const forensics = txs.length > 0 ? A.analyzeTransactions(txs) : null;
+
+          outHtml += `<div class="card">
+            <h3>Raw Public Key Cross-Format Audit (${escHtml(derived.network)})</h3>
+            <p class="muted">Compressed: <code>${escHtml(derived.pubkeyCompressed)}</code><br>Uncompressed: <code>${escHtml(derived.pubkeyUncompressed)}</code></p>`;
+          if (exposedSources.length > 0) {
+            outHtml += `<div class="alert alert-danger"><strong>Cross-Format Exposure Active:</strong> Public key exposure detected on ${escHtml(exposedSources.join(", "))} and propagated to all sibling formats.</div>`;
+          }
+          outHtml += renderResultsTable(fmtRows, false) + `</div>`;
+          if (forensics) outHtml += renderForensicsBlock(forensics, "Fetched Transaction Forensics (Raw PubKey)");
+        } else {
+          const info = A.classifyAddress(item);
+          let targetApi = apiBase;
+          if (!offline && document.getElementById("api-preset").value !== "custom" && info.network === "testnet" && !apiBase.includes("testnet")) {
+            targetApi = "https://mempool.space/testnet/api";
+          }
+          let rec;
+          let forensics = null;
+          if (offline) {
+            rec = A.evaluateExposure(info.address, info.type, info.hashLocked, null, "offline mode", {
+              address: info.address, network: info.network
+            });
+          } else {
+            try {
+              const data = await fetchJson(`${targetApi}/address/${info.address}`);
+              const stats = A.extractEsploraStats(data);
+              rec = A.evaluateExposure(info.address, info.type, info.hashLocked, stats, null, {
+                address: info.address, network: info.network
+              });
+              if (checkTxs && stats.tx_count > 0) {
+                const txs = await fetchJson(`${targetApi}/address/${info.address}/txs`);
+                if (Array.isArray(txs)) forensics = A.analyzeTransactions(txs);
+              }
+              await sleep(120);
+            } catch (err) {
+              rec = A.evaluateExposure(info.address, info.type, info.hashLocked, null, err.message, {
+                address: info.address, network: info.network
+              });
+            }
+          }
+          allRows.push(rec);
+          outHtml += `<div class="card"><h3>Address Audit: <code>${escHtml(info.address)}</code></h3>` + renderResultsTable([rec], false) + `</div>`;
+          if (forensics) outHtml += renderForensicsBlock(forensics, `Transaction Forensics (${info.address})`);
+        }
+      }
+
+      resEl.innerHTML = outHtml;
+      lastAddrExport = allRows;
+      document.getElementById("btn-export-addr-json").disabled = false;
+      document.getElementById("btn-export-addr-csv").disabled = false;
+    } catch (err) {
+      alertEl.innerHTML = `<div class="alert alert-danger">${escHtml(err.message)}</div>`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Run Exposure Audit";
+    }
+  });
+
+  document.getElementById("btn-export-addr-json").addEventListener("click", () => {
+    if (lastAddrExport) downloadFile("btc-pubkey-audit.json", JSON.stringify(lastAddrExport, null, 2), "application/json");
+  });
+  document.getElementById("btn-export-addr-csv").addEventListener("click", () => {
+    if (lastAddrExport) downloadFile("btc-pubkey-audit.csv", toCsv(lastAddrExport), "text/csv");
+  });
+
+  // ---- TAB 2 LOGIC (HD WALLET) ----
+  let lastHdExport = null;
+  let hdCancelFlag = false;
+
+  document.getElementById("btn-demo-bip84").addEventListener("click", () => {
+    document.getElementById("hd-xpub").value = "zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs";
+    document.getElementById("hd-script-type").value = "auto";
+  });
+
+  document.getElementById("btn-demo-bip86").addEventListener("click", () => {
+    document.getElementById("hd-xpub").value = "xpub6BgBgsespWvERF3LHQu6CnqdvfEvtMcQjYrcRzx53QJjSxarj2afYWcLteoGVky7D3UKDP9QyrLprQ3VCECoY49yfdDEHGCtMMj92pReUsQ";
+    document.getElementById("hd-script-type").value = "p2tr";
+  });
+
+  document.getElementById("btn-hd-cancel").addEventListener("click", () => {
+    hdCancelFlag = true;
+  });
+
+  async function runHdAudit(live) {
+    const alertEl = document.getElementById("hd-alert");
+    const progEl = document.getElementById("hd-progress");
+    const resEl = document.getElementById("hd-results");
+    alertEl.innerHTML = "";
+    progEl.textContent = "";
+    resEl.innerHTML = "";
+    lastHdExport = null;
+    hdCancelFlag = false;
+    document.getElementById("btn-export-hd-json").disabled = true;
+    document.getElementById("btn-export-hd-csv").disabled = true;
+
+    const extkey = document.getElementById("hd-xpub").value.trim();
+    const scriptType = document.getElementById("hd-script-type").value;
+    const chainsSel = document.getElementById("hd-chains").value;
+    const count = Math.min(200, Math.max(1, parseInt(document.getElementById("hd-count").value || "20", 10)));
+    const chains = chainsSel === "both" ? [0, 1] : (chainsSel === "receive" ? [0] : [1]);
+
+    if (!extkey) {
+      alertEl.innerHTML = `<div class="alert alert-warn">Paste an xpub/ypub/zpub/tpub/upub/vpub extended public key.</div>`;
+      return;
+    }
+
+    let derived;
+    try {
+      A.checkNotPrivateKey(extkey);
+      derived = A.deriveHdAddresses(extkey, scriptType, count, chains);
+    } catch (err) {
+      const cls = err instanceof A.PrivateKeyRejectedError ? "alert-danger" : "alert-warn";
+      alertEl.innerHTML = `<div class="alert ${cls}"><strong>${err instanceof A.PrivateKeyRejectedError ? "SECURITY BLOCKED: " : "Error: "}</strong>${escHtml(err.message)}</div>`;
+      return;
+    }
+
+    const cancelBtn = document.getElementById("btn-hd-cancel");
+    const btnOff = document.getElementById("btn-hd-derive-offline");
+    const btnLive = document.getElementById("btn-hd-audit-live");
+    btnOff.disabled = true;
+    btnLive.disabled = true;
+    if (live) cancelBtn.classList.remove("hidden");
+
+    const apiBase = (() => {
+      const configured = getApiBase();
+      if (document.getElementById("api-preset").value !== "custom" && derived.network === "testnet" && !configured.includes("testnet")) {
+        return "https://mempool.space/testnet/api";
+      }
+      return configured;
+    })();
+
+    const rows = [];
+    try {
+      for (let i = 0; i < derived.addresses.length; i++) {
+        const item = derived.addresses[i];
+        const info = A.classifyAddress(item.address);
+        if (!live || hdCancelFlag) {
+          rows.push(A.evaluateExposure(item.address, item.scriptType, info.hashLocked, null, live ? "cancelled" : "offline mode", {
+            address: item.address, path: item.path, chain: item.chain, chain_label: item.chainLabel, index: item.index, network: derived.network
+          }));
+          continue;
+        }
+        progEl.textContent = `Checking ${i + 1} / ${derived.addresses.length} (${item.path} ${item.address})...`;
+        try {
+          const data = await fetchJson(`${apiBase}/address/${item.address}`);
+          const stats = A.extractEsploraStats(data);
+          rows.push(A.evaluateExposure(item.address, item.scriptType, info.hashLocked, stats, null, {
+            address: item.address, path: item.path, chain: item.chain, chain_label: item.chainLabel, index: item.index, network: derived.network
+          }));
+          await sleep(140);
+        } catch (err) {
+          rows.push(A.evaluateExposure(item.address, item.scriptType, info.hashLocked, null, err.message, {
+            address: item.address, path: item.path, chain: item.chain, chain_label: item.chainLabel, index: item.index, network: derived.network
+          }));
+        }
+      }
+
+      const exposedAtRisk = rows.filter((r) => r.at_risk === true).length;
+      const exposedTotal = rows.filter((r) => r.public_key_exposed === true).length;
+      const unverified = rows.filter((r) => r.status === "UNVERIFIED_OFFLINE").length;
+      const unspentSafe = rows.filter((r) => r.status === "HASH_LOCKED_UNSPENT").length;
+
+      let summaryHtml = `<div class="stats-grid">
+        <div class="stat-box"><div class="stat-val">${rows.length}</div><div class="stat-lbl">Derived Addresses (${escHtml(derived.scriptType.toUpperCase())})</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:var(--danger);">${exposedAtRisk}</div><div class="stat-lbl">Exposed &amp; Holding Funds</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:var(--warn);">${exposedTotal}</div><div class="stat-lbl">Total PubKeys Exposed</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:var(--ok);">${unspentSafe}</div><div class="stat-lbl">Hash-Locked Unspent</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:var(--info);">${unverified}</div><div class="stat-lbl">Unverified Offline</div></div>
+      </div>`;
+
+      resEl.innerHTML = summaryHtml + `<div class="card">` + renderResultsTable(rows, true) + `</div>`;
+      lastHdExport = rows;
+      document.getElementById("btn-export-hd-json").disabled = false;
+      document.getElementById("btn-export-hd-csv").disabled = false;
+      progEl.textContent = live ? (hdCancelFlag ? "Live scan cancelled; remaining rows marked UNVERIFIED_OFFLINE." : "Live scan complete.") : "Offline derivation complete (spend history not checked).";
+    } finally {
+      btnOff.disabled = false;
+      btnLive.disabled = false;
+      cancelBtn.classList.add("hidden");
+    }
+  }
+
+  document.getElementById("btn-hd-derive-offline").addEventListener("click", () => runHdAudit(false));
+  document.getElementById("btn-hd-audit-live").addEventListener("click", () => runHdAudit(true));
+  document.getElementById("btn-export-hd-json").addEventListener("click", () => {
+    if (lastHdExport) downloadFile("btc-hd-audit.json", JSON.stringify(lastHdExport, null, 2), "application/json");
+  });
+  document.getElementById("btn-export-hd-csv").addEventListener("click", () => {
+    if (lastHdExport) downloadFile("btc-hd-audit.csv", toCsv(lastHdExport), "text/csv");
+  });
+
+  // ---- TAB 3 LOGIC (RAW TX & JSON FORENSICS) ----
+  let lastTxForensics = null;
+
+  document.getElementById("tx-file").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => { document.getElementById("tx-input").value = reader.result; };
+    reader.readAsText(file);
+  });
+
+  document.getElementById("btn-demo-r-reuse").addEventListener("click", () => {
+    const demo = [
+      {
+        txid: "1111111111111111111111111111111111111111111111111111111111111111",
+        vin: [{
+          scriptsig: "473044022011111111111111111111111111111111111111111111111111111111111111110220222222222222222222222222222222222222222222222222222222222222222201210279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+          witness: []
+        }],
+        vout: []
+      },
+      {
+        txid: "2222222222222222222222222222222222222222222222222222222222222222",
+        vin: [{
+          scriptsig: "",
+          witness: [
+            "3044022011111111111111111111111111111111111111111111111111111111111111110220333333333333333333333333333333333333333333333333333333333333333301",
+            "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"
+          ]
+        }],
+        vout: []
+      }
+    ];
+    document.getElementById("tx-input").value = JSON.stringify(demo, null, 2);
+  });
+
+  document.getElementById("btn-tx-analyze").addEventListener("click", () => {
+    const alertEl = document.getElementById("tx-alert");
+    const resEl = document.getElementById("tx-results");
+    alertEl.innerHTML = "";
+    resEl.innerHTML = "";
+    lastTxForensics = null;
+    document.getElementById("btn-export-tx-json").disabled = true;
+
+    const rawText = document.getElementById("tx-input").value.trim();
+    if (!rawText) {
+      alertEl.innerHTML = `<div class="alert alert-warn">Paste raw transaction hex or Esplora JSON first.</div>`;
+      return;
+    }
+
+    try {
+      let txList = [];
+      if (rawText.startsWith("{") || rawText.startsWith("[")) {
+        const parsed = JSON.parse(rawText);
+        txList = Array.isArray(parsed) ? parsed : [parsed];
+      } else {
+        const lines = rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        txList = lines.map((line) => A.parseRawTx(line));
+      }
+      const forensics = A.analyzeTransactions(txList);
+      lastTxForensics = forensics;
+      document.getElementById("btn-export-tx-json").disabled = false;
+      resEl.innerHTML = renderForensicsBlock(forensics, "Offline Forensics Report");
+    } catch (err) {
+      alertEl.innerHTML = `<div class="alert alert-danger">Parse error: ${escHtml(err.message)}</div>`;
+    }
+  });
+
+  document.getElementById("btn-export-tx-json").addEventListener("click", () => {
+    if (lastTxForensics) downloadFile("btc-tx-forensics.json", JSON.stringify(lastTxForensics, null, 2), "application/json");
+  });
+})();
+</script>
+</body>
+</html>
